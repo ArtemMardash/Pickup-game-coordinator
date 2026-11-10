@@ -135,6 +135,39 @@ filter must match; repeating a parameter means "any of these".
 
 Ordered by what to do first. Items 1-4 come from the latest review.
 
+### Next up for the frontend: profile page (wireframe A.6)
+
+Status: not started. The backend is done; this is frontend work only.
+
+- **Where it lives today:** the top bar shows the user's initials (display only)
+  and a "Sign out" button. There is no profile screen.
+- **Entry point:** make the avatar / username in the top bar open the profile
+  page. Keep "Sign out" reachable from it.
+- **What it shows:**
+  - Username (read-only; the API does not allow changing it).
+  - Email (editable).
+  - A toggle for "non-critical emails" (`notify_non_critical`). Say clearly that
+    cancellation, time-change and location-change emails are always sent
+    regardless of this setting.
+  - Optionally, the join date (`created_at`).
+- **API (already built):** `GET /api/users/me` and `PATCH /api/users/me`. Types
+  and path are in `src/lib/endpoints.ts` (`endpoints.users.updateMe`,
+  `UpdateProfileRequest`, `UserProfile`). Send only the fields that changed;
+  an empty update or a `null` value is rejected with 422.
+- **Behavior to handle:**
+  - `409 "Email is already in use"`: show it next to the email field.
+  - `422` for an invalid email: show the message.
+  - On success, update the saved session (`AuthProvider` and the `pickup.auth`
+    entry in `localStorage` hold a copy of the user), or the old email will keep
+    showing until the next sign-in.
+  - The token stays valid after an email change, so the user is not signed out.
+    The new email is used the next time they sign in.
+- **Not included (no API for it):** changing the username or password, deleting
+  the account. Add these to the backend first if they are wanted.
+- **Done when:** a signed-in user can change their email and the notification
+  preference, sees a confirmation or a clear error, the change survives a page
+  refresh, and the top bar and any other place showing the email stay in sync.
+
 ### 1. Games must not start in the past (backend + form)
 
 Status: deferred; not implemented.
@@ -224,7 +257,8 @@ Backlog:
 - **Organizer cannot remove a player in the UI.** The endpoint exists
   (`DELETE /api/games/{id}/participants/{user_id}`); the detail view has no
   button. The plan requires it.
-- **No profile screen** (wireframe A.6): email and notification preference have
+- **No profile screen** (wireframe A.6), now the first frontend to-do (see "Next
+  up for the frontend" above): email and notification preference have
   an API but no page.
 - **No temporary lockout** after repeated failed sign-ins. The plan lists it
   under M2 "Security"; BE1's README excludes it from the MVP. Decide: build it or
