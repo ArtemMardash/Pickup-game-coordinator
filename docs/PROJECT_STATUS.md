@@ -123,7 +123,7 @@ filter must match; repeating a parameter means "any of these".
 | Milestone | Backend | Frontend | Overall |
 | --- | --- | --- | --- |
 | M1 Discover games (list, map, preview, area search) | Done (filters, `lat`/`lng`/radius, coordinates stored) | List and detail done; map built but needs a key and is v2 | Mostly done |
-| M2 Accounts (register, login, profile, permissions) | Done, except temporary lockout (see section 4) | Sign-in/up done; no profile screen | Mostly done |
+| M2 Accounts (register, login, profile, permissions) | Done (temporary lockout is cut from the MVP, see section 5) | Sign-in/up done; no profile screen | Mostly done |
 | M3 Post and join (create, edit, cancel, roster, last-spot) | Done and tested | Create, edit, delete, join, leave done; organizer cannot remove a player from the UI | Mostly done |
 | M4 Filter and sort | Done | Done | Done |
 | M5 Email notifications | Not started | n/a | Not started (v2) |
@@ -254,20 +254,36 @@ Backlog:
 
 ### 5. Gaps found while reviewing (not on the list above)
 
+Scope decisions (2026-11-19): this is a desktop web app for now, so phone and
+responsive layout are out of scope; temporary lockout is cut; roster visibility
+stays as is.
+
 - **Organizer cannot remove a player in the UI.** The endpoint exists
   (`DELETE /api/games/{id}/participants/{user_id}`); the detail view has no
   button. The plan requires it.
 - **No profile screen** (wireframe A.6), now the first frontend to-do (see "Next
   up for the frontend" above): email and notification preference have
   an API but no page.
-- **No temporary lockout** after repeated failed sign-ins. The plan lists it
-  under M2 "Security"; BE1's README excludes it from the MVP. Decide: build it or
-  record it as cut.
+- **Temporary lockout after failed sign-ins: cut.** The plan lists it under M2
+  "Security", and BE1's README excludes it from the MVP. Decided 2026-11-19: not
+  needed.
+- **Lobby screen (wireframe A.5) is thin.** The game detail shows an avatar
+  stack and a count; names appear only as a hover tooltip. There is no readable
+  player list and no remove button beside a name.
+- **No live updates.** The plan says the map and player counts update when a
+  game is added, moved, cancelled or fills up. Today the list refreshes only
+  after the user's own action or a page reload. Polling every 30-60 seconds, or
+  refreshing when the tab regains focus, would cover it.
+- **Equipment notes, tags and online games have no form fields.** The backend
+  supports all three (the plan lists equipment notes and tags as optional), but
+  the create/edit form cannot set them, so no game can be marked online from the
+  UI.
 - **Ended games are deleted lazily**, only when someone loads the list. Until
   then their rosters stay in the database. A background cleanup would match the
   plan's "removed immediately" more strictly.
-- **Roster is visible to every signed-in user** (usernames only, no emails). The
-  plan's data table says "users in the game". Decide which.
+- **Roster visibility: leave as is.** Every signed-in user can see a game's
+  player list (usernames only, no emails). The plan's data table says "users in
+  the game", but decided 2026-11-19 that this is not important.
 - **Sessions:** tokens last 30 minutes and there is no refresh; users are signed
   out after that. Fine for a demo, probably annoying in real use.
 - **HTTPS** for deployment (plan M2) is not set up; local development uses
@@ -278,7 +294,7 @@ Backlog:
 
 ### 6. Final stretch
 
-End-to-end test of the full flow in a browser on phone and desktop, a demo build,
+End-to-end test of the full flow in a desktop browser, a demo build,
 and a deployment plan (hosting, HTTPS, production database, real secrets).
 
 ---

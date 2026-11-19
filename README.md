@@ -198,7 +198,7 @@ Frontend:
   data and does not call the backend yet (see `src/lib/endpoints.ts`)
 - No login, sign-up, or profile screens; Create Post does nothing
 - The map is a placeholder illustration
-- Desktop only (1440px)
+- Desktop web app only (1440px layout); phone support is out of scope for now
 
 Backend:
 
