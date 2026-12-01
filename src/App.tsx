@@ -15,6 +15,7 @@ import { activeFilterCount, EMPTY_FILTERS, toQuery } from './lib/filters'
 import type { Filters } from './lib/filters'
 import { localInputToIso } from './lib/datetime'
 import { coordinatesForPost } from './lib/geocode' // MAP FEATURE
+import { mapsConfigured } from './lib/googleMaps'
 import type { GameFormValues } from './lib/gameForm'
 import { useAuth } from './state/authContext'
 import type { GameDetail as GameDetailData } from './lib/endpoints'
@@ -66,6 +67,7 @@ function Dashboard() {
     null,
   )
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const [mapFocus, setMapFocus] = useState<{ gameId: number; seq: number } | null>(null)
 
   /**
    * Switching tabs drops the open detail view and any active filters. My Games
@@ -75,6 +77,7 @@ function Dashboard() {
   const changeTab = useCallback((tab: Tab) => {
     setActiveTab(tab)
     setSelectedId(null)
+    setMapFocus(null)
     setFilters(EMPTY_FILTERS)
   }, [])
   const [loaded, setLoaded] = useState<{
@@ -297,11 +300,21 @@ function Dashboard() {
                     key={game.game_id}
                     game={game}
                     joined={joinedIds.has(game.game_id)}
-                    onOpen={
-                      activeTab === 'my-games'
-                        ? undefined
-                        : () => setSelectedId(game.game_id)
-                    }
+                    onOpen={() => {
+                      const hasPin =
+                        mapsConfigured() &&
+                        !game.is_online &&
+                        game.latitude !== null &&
+                        game.longitude !== null
+                      if (hasPin) {
+                        setMapFocus((prev) => ({
+                          gameId: game.game_id,
+                          seq: (prev?.seq ?? 0) + 1,
+                        }))
+                      } else if (activeTab !== 'my-games') {
+                        setSelectedId(game.game_id)
+                      }
+                    }}
                     onEdit={
                       activeTab === 'my-games'
                         ? () => void openEditor(game.game_id)
@@ -330,6 +343,7 @@ function Dashboard() {
               filtersActive={activeFilterCount(filters) > 0}
               onClearFilters={() => setFilters({ ...EMPTY_FILTERS, sort: filters.sort })}
               onOpenGame={setSelectedId}
+              focusTarget={mapFocus}
             />
           </section>
         </div>

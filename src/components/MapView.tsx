@@ -29,6 +29,7 @@ interface MapViewProps {
   filtersActive: boolean
   onClearFilters: () => void
   onOpenGame: (gameId: number) => void
+  focusTarget?: { gameId: number; seq: number } | null
 }
 
 export function MapView({
@@ -40,11 +41,18 @@ export function MapView({
   filtersActive,
   onClearFilters,
   onOpenGame,
+  focusTarget = null,
 }: MapViewProps) {
   const [expanded, setExpanded] = useState(false)
   const [selectedKey, setSelectedKey] = useState<string | null>(null)
+  const [prevFocusSeq, setPrevFocusSeq] = useState(0)
 
   const groups = useMemo(() => groupPins(games), [games])
+  if (focusTarget && focusTarget.seq !== prevFocusSeq) {
+    setPrevFocusSeq(focusTarget.seq)
+    const group = groups.find((g) => g.games.some((x) => x.game_id === focusTarget.gameId))
+    if (group) setSelectedKey(group.key)
+  }
   const selected = groups.find((g) => g.key === selectedKey) ?? null
   const pinned = groups.reduce((sum, g) => sum + g.games.length, 0)
 
@@ -142,6 +150,7 @@ export function MapView({
           selected={selected}
           onSelectKey={setSelectedKey}
           onOpenGame={openGame}
+          focusSeq={focusTarget?.seq ?? 0}
         >
           <button
             type="button"

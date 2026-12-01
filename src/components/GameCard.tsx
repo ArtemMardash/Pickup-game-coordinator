@@ -160,7 +160,27 @@ export function GameCard({
     </>
   )
 
-  if (editable || !onOpen) {
+  if (editable) {
+    if (!onOpen) return <article className={styles.card}>{body}</article>
+    return (
+      <article
+        className={`${styles.card} ${styles.clickable}`}
+        onClick={onOpen}
+        onKeyDown={(event) => {
+          if (event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) {
+            event.preventDefault()
+            onOpen()
+          }
+        }}
+        role="button"
+        tabIndex={0}
+      >
+        {body}
+      </article>
+    )
+  }
+
+  if (!onOpen) {
     return <article className={styles.card}>{body}</article>
   }
 

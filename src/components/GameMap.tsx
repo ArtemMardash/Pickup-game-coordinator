@@ -30,6 +30,8 @@ interface GameMapProps {
   selected: PinGroup | null
   onSelectKey: (key: string | null) => void
   onOpenGame: (gameId: number) => void
+  /** Incremented when a card asks the map to jump to its pin again. */
+  focusSeq?: number
   /** Rendered on top of the map (the expand/collapse button). */
   children?: ReactNode
 }
@@ -86,6 +88,7 @@ export function GameMap({
   selected,
   onSelectKey,
   onOpenGame,
+  focusSeq = 0,
   children,
 }: GameMapProps) {
   const containerRef = useRef<HTMLDivElement>(null)
@@ -238,8 +241,11 @@ export function GameMap({
   const selectedLng = selected?.lng
   useEffect(() => {
     if (phase !== 'ready' || selectedLat === undefined || selectedLng === undefined) return
-    mapRef.current?.panTo({ lat: selectedLat, lng: selectedLng })
-  }, [phase, selectedKey, selectedLat, selectedLng])
+    const map = mapRef.current
+    if (!map) return
+    map.panTo({ lat: selectedLat, lng: selectedLng })
+    if ((map.getZoom() ?? 0) < 14) map.setZoom(14)
+  }, [phase, selectedKey, selectedLat, selectedLng, focusSeq])
 
   // --- First view: frame all pins once, when the first games arrive --------
   useEffect(() => {
