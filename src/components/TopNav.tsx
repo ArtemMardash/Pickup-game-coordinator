@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react' // MAP FEATURE
 import { initialsOf } from '../lib/avatar'
 import { useAuth } from '../state/authContext'
@@ -9,6 +10,7 @@ interface TopNavProps {
   activeTab: Tab
   onTabChange: (tab: Tab) => void
   onCreatePost: () => void
+  onOpenSettings: () => void
   /**
    * MAP FEATURE (F9): a working search bar shown in place of the built-in
    * one below, which only rendered an input and did nothing.
@@ -16,8 +18,34 @@ interface TopNavProps {
   search?: ReactNode
 }
 
-export function TopNav({ activeTab, onTabChange, onCreatePost, search }: TopNavProps) {
+export function TopNav({
+  activeTab,
+  onTabChange,
+  onCreatePost,
+  onOpenSettings,
+  search,
+}: TopNavProps) {
   const { user, logout } = useAuth()
+  const [menuOpen, setMenuOpen] = useState(false)
+  const menuRef = useRef<HTMLDivElement>(null)
+
+  // Close the menu on an outside click or Escape
+  useEffect(() => {
+    if (!menuOpen) return
+    const onPointerDown = (event: MouseEvent) => {
+      if (!menuRef.current?.contains(event.target as Node)) setMenuOpen(false)
+    }
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setMenuOpen(false)
+    }
+    document.addEventListener('mousedown', onPointerDown)
+    document.addEventListener('keydown', onKeyDown)
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown)
+      document.removeEventListener('keydown', onKeyDown)
+    }
+  }, [menuOpen])
+
   return (
     <header className={styles.nav}>
       <div className={styles.brand}>
@@ -78,12 +106,51 @@ export function TopNav({ activeTab, onTabChange, onCreatePost, search }: TopNavP
 
       <div className={styles.actions}>
         <Button onClick={onCreatePost}>+ Create Post</Button>
-        <span className={styles.avatar} title={user?.username}>
-          {user ? initialsOf(user.username) : '?'}
-        </span>
-        <button type="button" className={styles.logout} onClick={logout}>
-          Sign out
-        </button>
+        <div className={styles.account} ref={menuRef}>
+          <button
+            type="button"
+            className={styles.avatarButton}
+            onClick={() => setMenuOpen((open) => !open)}
+            aria-haspopup="menu"
+            aria-expanded={menuOpen}
+            aria-label="Account menu"
+          >
+            <span className={styles.avatar} aria-hidden="true">
+              {user ? initialsOf(user.username) : '?'}
+            </span>
+          </button>
+
+          {menuOpen && (
+            <div className={styles.menu} role="menu">
+              <div className={styles.menuHeader}>
+                <span className={styles.menuName}>{user?.username}</span>
+                <span className={styles.menuEmail}>{user?.email}</span>
+              </div>
+              <button
+                type="button"
+                className={styles.menuItem}
+                role="menuitem"
+                onClick={() => {
+                  setMenuOpen(false)
+                  onOpenSettings()
+                }}
+              >
+                Settings
+              </button>
+              <button
+                type="button"
+                className={`${styles.menuItem} ${styles.menuItemDanger}`}
+                role="menuitem"
+                onClick={() => {
+                  setMenuOpen(false)
+                  logout()
+                }}
+              >
+                Sign out
+              </button>
+            </div>
+          )}
+        </div>
       </div>
     </header>
   )

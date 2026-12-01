@@ -8,7 +8,7 @@ import {
 } from '../lib/session'
 import type { StoredSession } from '../lib/session'
 import { AuthContext } from './authContext'
-import type { AuthState } from './authContext'
+import type { AuthState, ProfileChanges } from './authContext'
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<StoredSession | null>(readSession)
@@ -48,6 +48,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [adopt],
   )
 
+  /** Save changes, then rewrite the stored session so a reload keeps them. */
+  const updateProfile = useCallback(
+    async (changes: ProfileChanges) => {
+      if (!session) throw new Error('Not signed in')
+      const user = await authApi.updateProfile(session.token, changes)
+      const next: StoredSession = { ...session, user }
+      writeSession(next)
+      setSession(next)
+    },
+    [session],
+  )
+
   const value = useMemo<AuthState>(
     () => ({
       user: session?.user ?? null,
@@ -55,9 +67,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       status: session ? 'authenticated' : 'anonymous',
       login,
       register,
+      updateProfile,
       logout,
     }),
-    [session, login, register, logout],
+    [session, login, register, updateProfile, logout],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

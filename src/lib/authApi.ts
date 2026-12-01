@@ -1,6 +1,12 @@
 import { ApiError, api } from './api'
 import { authHeader, endpoints } from './endpoints'
-import type { LoginRequest, RegisterRequest, TokenResponse, UserProfile } from './endpoints'
+import type {
+  LoginRequest,
+  RegisterRequest,
+  TokenResponse,
+  UpdateProfileRequest,
+  UserProfile,
+} from './endpoints'
 
 export interface AuthResult {
   token: string
@@ -52,4 +58,16 @@ export async function register(
     }
     throw cause
   }
+}
+
+/** PATCH /api/users/me. The server echoes the whole user back. */
+export async function updateProfile(
+  token: string,
+  changes: UpdateProfileRequest,
+): Promise<UserProfile> {
+  return api<UserProfile>(endpoints.users.updateMe, {
+    method: 'PATCH',
+    headers: { ...authHeader(token), 'Content-Type': 'application/json' },
+    body: JSON.stringify(changes),
+  })
 }

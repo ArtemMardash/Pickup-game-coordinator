@@ -9,6 +9,7 @@ import type { JoinState } from './components/GameDetail'
 import { GameModal } from './components/GameModal'
 import type { ModalMode } from './components/GameModal'
 import { MapView } from './components/MapView' // MAP FEATURE: replaces MapPanel here
+import { SettingsModal } from './components/SettingsModal'
 import { TopNav } from './components/TopNav'
 import { activeFilterCount, EMPTY_FILTERS, toQuery } from './lib/filters'
 import type { Filters } from './lib/filters'
@@ -64,6 +65,7 @@ function Dashboard() {
   const [modal, setModal] = useState<{ mode: ModalMode; game: GameDetailData | null } | null>(
     null,
   )
+  const [settingsOpen, setSettingsOpen] = useState(false)
 
   /**
    * Switching tabs drops the open detail view and any active filters. My Games
@@ -205,6 +207,7 @@ function Dashboard() {
         activeTab={activeTab}
         onTabChange={changeTab}
         onCreatePost={() => setModal({ mode: 'create', game: null })}
+        onOpenSettings={() => setSettingsOpen(true)}
         search={<AreaSearch onSearch={setArea} />} // MAP FEATURE (F9)
       />
       {activeTab === 'explore' && (
@@ -340,6 +343,8 @@ function Dashboard() {
           onClose={() => setModal(null)}
         />
       )}
+
+      {settingsOpen && <SettingsModal onClose={() => setSettingsOpen(false)} />}
     </div>
   )
 }
