@@ -22,14 +22,17 @@ export interface AreaSearchEvent {
 
 interface AreaSearchProps {
   onSearch: (event: AreaSearchEvent) => void
+  /** MAP FEATURE (expanded map): float over the map as a white, raised bar. */
+  floating?: boolean
 }
 
-export function AreaSearch({ onSearch }: AreaSearchProps) {
+export function AreaSearch({ onSearch, floating = false }: AreaSearchProps) {
   const [text, setText] = useState('')
   const enabled = mapsConfigured()
 
   return (
-    <div className={styles.search} title={enabled ? undefined : 'Set VITE_GOOGLE_MAPS_API_KEY to enable search'}>
+    // MAP FEATURE (expanded map): floating class.
+    <div className={`${styles.search} ${floating ? styles.floating : ''}`} title={enabled ? undefined : 'Set VITE_GOOGLE_MAPS_API_KEY to enable search'}>
       <div className={styles.field}>
         <svg
           className={styles.icon}

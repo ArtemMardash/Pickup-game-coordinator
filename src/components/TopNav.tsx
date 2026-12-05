@@ -16,6 +16,11 @@ interface TopNavProps {
    * one below, which only rendered an input and did nothing.
    */
   search?: ReactNode
+  /**
+   * MAP FEATURE (expanded map): while the map fills the screen the nav turns
+   * transparent and hides everything except the search bar.
+   */
+  mapExpanded?: boolean
 }
 
 export function TopNav({
@@ -24,6 +29,7 @@ export function TopNav({
   onCreatePost,
   onOpenSettings,
   search,
+  mapExpanded = false, // MAP FEATURE (expanded map)
 }: TopNavProps) {
   const { user, logout } = useAuth()
   const [menuOpen, setMenuOpen] = useState(false)
@@ -47,7 +53,8 @@ export function TopNav({
   }, [menuOpen])
 
   return (
-    <header className={styles.nav}>
+    // MAP FEATURE (expanded map): navOverMap hides all but the search bar.
+    <header className={`${styles.nav} ${mapExpanded ? styles.navOverMap : ''}`}>
       <div className={styles.brand}>
         <span className={styles.logo} aria-hidden="true">
           ⚡

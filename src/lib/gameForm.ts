@@ -13,6 +13,13 @@ export interface GameFormValues {
   capacity: string
   language: string
   description: string
+  /**
+   * MAP FEATURE (Create Post location): coordinates of the place picked from
+   * the autocomplete list. Null when the text was typed freehand; App then
+   * geocodes the text when the post is saved, as before.
+   */
+  latitude: number | null
+  longitude: number | null
 }
 
 export type GameFormErrors = Partial<Record<keyof GameFormValues, string>>
@@ -27,6 +34,8 @@ export const EMPTY_FORM: GameFormValues = {
   capacity: '10',
   language: 'English',
   description: '',
+  latitude: null, // MAP FEATURE (Create Post location)
+  longitude: null, // MAP FEATURE (Create Post location)
 }
 
 export function validateGameForm(values: GameFormValues): GameFormErrors {

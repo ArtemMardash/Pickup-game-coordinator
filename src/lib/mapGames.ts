@@ -46,6 +46,16 @@ export function groupIsFull(group: PinGroup): boolean {
   return group.games.every(isFull)
 }
 
+/**
+ * MAP FEATURE (Radius filter): the circle drawn on the map. Centred on the
+ * last searched area; `miles` is a whole number from the radius slider.
+ */
+export interface MapRadius {
+  lat: number
+  lng: number
+  miles: number
+}
+
 export const KM_PER_MILE = 1.609344
 
 export function milesToKm(miles: number): number {

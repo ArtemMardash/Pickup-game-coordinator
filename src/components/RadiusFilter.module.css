@@ -1,4 +1,4 @@
-/* MAP FEATURE (new file). Trigger styles copy FilterMenu so it matches. */
+/* Trigger and panel styles copy FilterMenu so the Radius button matches. */
 .wrapper {
   position: relative;
 }
@@ -60,7 +60,7 @@
   z-index: 35;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 14px;
   width: 300px;
   padding: 14px;
   border: 1px solid var(--border);
@@ -69,59 +69,63 @@
   box-shadow: var(--shadow-lg);
 }
 
-.label {
+.center {
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--text-muted);
+}
+
+.center strong {
+  color: var(--text);
+}
+
+.sliderBlock {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  font-size: 12.5px;
-  font-weight: 600;
-  color: var(--text-muted);
+  gap: 8px;
 }
 
-.distances {
+.sliderHeader {
   display: flex;
-  gap: 6px;
-  margin: 0;
-  padding: 0;
-  border: none;
+  align-items: baseline;
+  justify-content: space-between;
 }
 
-.legend {
-  float: left;
-  align-self: center;
-  margin-right: 8px;
-  padding: 0;
+.label {
   font-size: 12.5px;
   font-weight: 600;
   color: var(--text-muted);
 }
 
-.distance {
-  padding: 6px 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-pill);
-  font-size: 13px;
-  font-weight: 500;
-  white-space: nowrap;
+.value {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--accent-strong);
+  font-variant-numeric: tabular-nums;
+}
+
+.slider {
+  width: 100%;
+  margin: 0;
+  accent-color: var(--accent-strong);
   cursor: pointer;
 }
 
-.distance:focus-within {
-  outline: 2px solid var(--accent-strong);
-  outline-offset: 2px;
+.slider:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
 }
 
-.distanceOn {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-  color: var(--accent-strong);
-  font-weight: 600;
+.ticks {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11.5px;
+  color: var(--text-subtle);
 }
 
-.message {
-  font-size: 12.5px;
-  font-weight: 600;
-  color: var(--danger);
+.note {
+  font-size: 12px;
+  color: var(--text-subtle);
 }
 
 .actions {
@@ -157,6 +161,12 @@
   font-weight: 600;
 }
 
-.apply:hover {
+.apply:hover:not(:disabled) {
   background: #0369a1;
+}
+
+.apply:disabled {
+  background: #eef2f7;
+  color: var(--text-subtle);
+  cursor: not-allowed;
 }

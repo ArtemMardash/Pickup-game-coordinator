@@ -6,7 +6,7 @@ import styles from './PlaceInput.module.css'
 
 /**
  * MAP FEATURE (new file). Text input with Google Places autocomplete.
- * Shared by the area search bar (F9) and the Location filter (S10.3).
+ * Shared by the area search bar (F9) and the Create Post location field.
  *
  * Reports exactly one outcome per submit:
  *   found      -> onResolved(result)
@@ -23,6 +23,12 @@ interface PlaceInputProps {
   inputClassName?: string
   disabled?: boolean
   autoFocus?: boolean
+  /**
+   * MAP FEATURE (Create Post location): only fetch suggestions after the user
+   * has typed in this field. Stops the list opening by itself when the field
+   * starts out filled in (editing an existing game).
+   */
+  suggestOnlyWhenTyping?: boolean
 }
 
 export function PlaceInput({
@@ -35,6 +41,7 @@ export function PlaceInput({
   inputClassName,
   disabled = false,
   autoFocus = false,
+  suggestOnlyWhenTyping = false, // MAP FEATURE (Create Post location)
 }: PlaceInputProps) {
   const listId = useId()
   const wrapperRef = useRef<HTMLDivElement>(null)
@@ -51,6 +58,8 @@ export function PlaceInput({
   // The text that was last submitted. A debounced/in-flight autocomplete for
   // that same text must not re-open the list after the user pressed Enter.
   const lastSubmitted = useRef('')
+  // MAP FEATURE (Create Post location): has the user typed in this input yet?
+  const hasTyped = useRef(false)
 
   // Debounced autocomplete. A stale response is ignored via `active`.
   useEffect(() => {
@@ -58,6 +67,8 @@ export function PlaceInput({
       skipNextFetch.current = false
       return
     }
+    // MAP FEATURE (Create Post location): see suggestOnlyWhenTyping.
+    if (suggestOnlyWhenTyping && !hasTyped.current) return
     if (disabled || value.trim().length < 2) {
       setSuggestions([])
       return
@@ -81,7 +92,7 @@ export function PlaceInput({
       active = false
       window.clearTimeout(timer)
     }
-  }, [value, disabled])
+  }, [value, disabled, suggestOnlyWhenTyping]) // MAP FEATURE (Create Post location)
 
   useEffect(() => {
     if (!open) return
@@ -125,6 +136,10 @@ export function PlaceInput({
       const useHighlighted = open && highlight >= 0 && fetchedFor === value
       void submit(useHighlighted ? suggestions[highlight] : undefined)
     } else if (event.key === 'Escape') {
+      // MAP FEATURE (Create Post location): when the suggestion list is open,
+      // Escape only closes it. Without stopPropagation the Create Post dialog's
+      // own Escape handler would also close the whole dialog.
+      if (open && suggestions.length > 0) event.stopPropagation()
       setOpen(false)
     }
   }
@@ -146,6 +161,7 @@ export function PlaceInput({
         autoFocus={autoFocus}
         disabled={disabled}
         onChange={(event) => {
+          hasTyped.current = true // MAP FEATURE (Create Post location)
           onChange(event.target.value)
           setOpen(true)
           setHighlight(-1)

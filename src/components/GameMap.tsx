@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import type { LocationFilter } from '../lib/filters'
 import type { GeoResult } from '../lib/geocode'
 import { loadMapLibraries, onMapsAuthFailure, MAP_ID } from '../lib/googleMaps'
 import { groupIsFull, milesToKm } from '../lib/mapGames'
-import type { PinGroup } from '../lib/mapGames'
+import type { MapRadius, PinGroup } from '../lib/mapGames' // MAP FEATURE (Radius filter)
 import { sportEmoji } from '../lib/sport'
 import type { AreaSearchEvent } from './AreaSearch'
 import { MapGamePreview } from './MapGamePreview'
@@ -12,7 +11,7 @@ import styles from './GameMap.module.css'
 
 /**
  * MAP FEATURE (new file). The Google Map itself: pins (F7), pin previews (F8),
- * moving to a searched area (F9), the distance-filter circle (S10.3) and the
+ * moving to a searched area (F9), the radius circle (Radius filter) and the
  * empty states. It is a dumb view over `groups`: filtering and sorting are
  * done by the server, so the pins always match the list (S10.5).
  *
@@ -24,7 +23,8 @@ interface GameMapProps {
   gamesLoading: boolean
   expanded: boolean
   area: AreaSearchEvent | null
-  radius: LocationFilter | null
+  /** MAP FEATURE (Radius filter): circle around the last searched area. */
+  radius: MapRadius | null
   filtersActive: boolean
   onClearFilters: () => void
   selected: PinGroup | null
@@ -103,9 +103,16 @@ export function GameMap({
   // Latest props for listeners that are created once.
   const groupsRef = useRef(groups)
   const selectKeyRef = useRef(onSelectKey)
+  // MAP FEATURE (Radius filter): the area-search effect needs to know whether
+  // a radius circle is active, without re-running when the radius changes.
+  const radiusRef = useRef(radius)
+  // MAP FEATURE (full-screen map): zoom-to-fit needs to know if the map is expanded.
+  const expandedRef = useRef(expanded)
   useEffect(() => {
     groupsRef.current = groups
     selectKeyRef.current = onSelectKey
+    radiusRef.current = radius
+    expandedRef.current = expanded
   })
 
   const [phase, setPhase] = useState<Phase>('loading')
@@ -120,9 +127,26 @@ export function GameMap({
     setNoneInView(!groupsRef.current.some((g) => bounds.contains({ lat: g.lat, lng: g.lng })))
   }, [])
 
-  const fitBounds = useCallback((bounds: google.maps.LatLngBoundsLiteral | google.maps.LatLngBounds) => {
-    mapRef.current?.fitBounds(bounds, FIT_PADDING)
+  /**
+   * MAP FEATURE (full-screen map): when expanded, the search bar and filters
+   * float over the top of the map, so zoom-to-fit leaves room for them.
+   * Heights come from the same CSS variables the layout uses (--nav-height,
+   * and --filter-space, which is 0 on My Games where there is no filter bar).
+   */
+  const fitPadding = useCallback((): number | google.maps.Padding => {
+    if (!expandedRef.current || !containerRef.current) return FIT_PADDING
+    const style = getComputedStyle(containerRef.current)
+    const nav = parseFloat(style.getPropertyValue('--nav-height')) || 0
+    const filters = parseFloat(style.getPropertyValue('--filter-space')) || 0
+    return { top: nav + filters + 16, right: FIT_PADDING, bottom: FIT_PADDING, left: FIT_PADDING }
   }, [])
+
+  const fitBounds = useCallback(
+    (bounds: google.maps.LatLngBoundsLiteral | google.maps.LatLngBounds) => {
+      mapRef.current?.fitBounds(bounds, fitPadding()) // MAP FEATURE (full-screen map)
+    },
+    [fitPadding],
+  )
 
   const fitAll = useCallback(() => {
     const map = mapRef.current
@@ -136,8 +160,8 @@ export function GameMap({
     }
     const bounds = new libs.core.LatLngBounds()
     current.forEach((g) => bounds.extend({ lat: g.lat, lng: g.lng }))
-    map.fitBounds(bounds, FIT_PADDING)
-  }, [])
+    map.fitBounds(bounds, fitPadding()) // MAP FEATURE (full-screen map)
+  }, [fitPadding])
 
   // --- Create the map once --------------------------------------------------
   useEffect(() => {
@@ -266,6 +290,20 @@ export function GameMap({
       const found: GeoResult = area.result
       const map = mapRef.current
       if (!map) return
+      // MAP FEATURE (Radius filter): with a radius on, a search frames the
+      // radius circle around the searched area instead of the place's own
+      // viewport. Done here (not only in the circle effect) so searching the
+      // SAME place again still brings the map back after the user panned away.
+      const active = radiusRef.current
+      if (active) {
+        const framing = new google.maps.Circle({
+          center: { lat: active.lat, lng: active.lng },
+          radius: milesToKm(active.miles) * 1000,
+        })
+        const target = framing.getBounds()
+        if (target) fitBounds(target)
+        return
+      }
       if (found.bounds) {
         fitBounds(found.bounds)
         // A street address has a tiny viewport; don't zoom in absurdly far.
@@ -285,18 +323,25 @@ export function GameMap({
     return () => window.clearTimeout(timer)
   }, [toast])
 
-  // --- Distance filter circle (S10.3) --------------------------------------
+  // --- Radius circle (MAP FEATURE, Radius filter) --------------------------
+  // Draws a circle of the chosen radius around the last searched area and
+  // zooms the map to fit it. It only changes the VIEW: pins outside the circle
+  // stay on the map (and in the list), so zooming never hides games.
+  // Depends on the primitive values so unrelated re-renders don't re-zoom.
+  const radiusLat = radius?.lat
+  const radiusLng = radius?.lng
+  const radiusMiles = radius?.miles
   useEffect(() => {
     const map = mapRef.current
     const libs = libsRef.current
     if (phase !== 'ready' || !map || !libs) return
     circleRef.current?.setMap(null)
     circleRef.current = null
-    if (!radius) return
+    if (radiusLat === undefined || radiusLng === undefined || radiusMiles === undefined) return
     const circle = new libs.maps.Circle({
       map,
-      center: { lat: radius.lat, lng: radius.lng },
-      radius: milesToKm(radius.miles) * 1000,
+      center: { lat: radiusLat, lng: radiusLng },
+      radius: milesToKm(radiusMiles) * 1000,
       strokeColor: '#0284c7',
       strokeOpacity: 0.8,
       strokeWeight: 2,
@@ -307,7 +352,22 @@ export function GameMap({
     circleRef.current = circle
     const bounds = circle.getBounds()
     if (bounds) fitBounds(bounds)
-  }, [phase, radius, fitBounds])
+  }, [phase, radiusLat, radiusLng, radiusMiles, fitBounds]) // MAP FEATURE (Radius filter)
+
+  // MAP FEATURE (full-screen map): after expanding or collapsing, redraw the map
+  // at its new size and keep the same centre and zoom, so it stays draggable and
+  // never shows grey tiles. The ResizeObserver above normally does this; this
+  // backstop runs on the next frame, once the layout has switched.
+  useEffect(() => {
+    const map = mapRef.current
+    if (phase !== 'ready' || !map) return
+    const frame = requestAnimationFrame(() => {
+      const center = map.getCenter()
+      google.maps.event.trigger(map, 'resize')
+      if (center) map.setCenter(center)
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [phase, expanded])
 
   // Wheel-zoom freely when expanded; require Ctrl/⌘ in the scrolling page.
   useEffect(() => {
@@ -320,7 +380,8 @@ export function GameMap({
   const noMatches = groups.length === 0 && filtersActive
 
   return (
-    <div className={styles.root}>
+    // MAP FEATURE (full-screen map): rootExpanded drops the border and rounded corners.
+    <div className={`${styles.root} ${expanded ? styles.rootExpanded : ''}`}>
       <div ref={containerRef} className={styles.canvas} />
 
       {phase === 'loading' && <div className={styles.status}>Loading map…</div>}
@@ -330,7 +391,8 @@ export function GameMap({
         </div>
       )}
 
-      <div className={styles.notices}>
+      {/* MAP FEATURE (full-screen map): notices move below the floating filters. */}
+      <div className={`${styles.notices} ${expanded ? styles.noticesExpanded : ''}`}>
         {toast && (
           <div className={styles.notice} role="status">
             {toast}

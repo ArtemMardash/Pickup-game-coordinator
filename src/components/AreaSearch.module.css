@@ -51,3 +51,12 @@
 .input:disabled {
   cursor: not-allowed;
 }
+
+/* MAP FEATURE (expanded map): the search bar floats over the map. The nav
+   above it ignores the pointer, so only the field itself takes clicks. */
+.floating .field {
+  border-color: var(--border-strong);
+  background: var(--white);
+  box-shadow: var(--shadow-lg);
+  pointer-events: auto;
+}

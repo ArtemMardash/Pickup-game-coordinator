@@ -1,10 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { GameSummary } from '../lib/endpoints'
-import type { LocationFilter } from '../lib/filters'
 import { mapsConfigured } from '../lib/googleMaps'
 import { groupPins } from '../lib/mapGames'
+import type { MapRadius } from '../lib/mapGames' // MAP FEATURE (Radius filter)
 import type { AreaSearchEvent } from './AreaSearch'
-import { GameCard } from './GameCard'
 import { GameMap } from './GameMap'
 import { MapPanel } from './MapPanel'
 import styles from './MapView.module.css'
@@ -14,36 +13,40 @@ import styles from './MapView.module.css'
  *
  * Two layouts, ONE map:
  *   compact  - the panel beside the game list (what MapPanel used to fill)
- *   expanded - the map takes over the content area, below the nav and filter
- *              bar, with the game list as a sidebar. The nav search bar and
- *              the filter bar stay on screen, so search, filters and sort
- *              work identically in both layouts and drive the same query.
+ *   expanded - MAP FEATURE (full-screen map): the map takes over the WHOLE
+ *              screen. Only the search bar (top nav) and the filter bar stay
+ *              visible, floating over the map. The game list is hidden. The
+ *              search bar and filters drive the same query as in the compact
+ *              layout, so the pins always match the list.
  */
 interface MapViewProps {
   /** The games shown in the list: filtered and sorted by the server. */
   games: GameSummary[]
-  joinedIds: Set<number>
   loading: boolean
   area: AreaSearchEvent | null
-  radius: LocationFilter | null
+  /** MAP FEATURE (Radius filter): the circle to draw and zoom to, or null. */
+  radius: MapRadius | null
   filtersActive: boolean
   onClearFilters: () => void
   onOpenGame: (gameId: number) => void
+  /** MAP FEATURE (full-screen map): owned by App so the nav and filter bar can react. */
+  expanded: boolean
+  onExpandedChange: (expanded: boolean) => void
   focusTarget?: { gameId: number; seq: number } | null
 }
 
 export function MapView({
   games,
-  joinedIds,
   loading,
   area,
   radius,
   filtersActive,
   onClearFilters,
   onOpenGame,
+  expanded,
+  onExpandedChange,
   focusTarget = null,
 }: MapViewProps) {
-  const [expanded, setExpanded] = useState(false)
   const [selectedKey, setSelectedKey] = useState<string | null>(null)
   const [prevFocusSeq, setPrevFocusSeq] = useState(0)
 
@@ -54,24 +57,16 @@ export function MapView({
     if (group) setSelectedKey(group.key)
   }
   const selected = groups.find((g) => g.key === selectedKey) ?? null
-  const pinned = groups.reduce((sum, g) => sum + g.games.length, 0)
 
   /** "View full post": leave the expanded view so the post opens beside the list. */
   const openGame = useCallback(
     (gameId: number) => {
-      setExpanded(false)
+      onExpandedChange(false) // MAP FEATURE (full-screen map)
       setSelectedKey(null)
       onOpenGame(gameId)
     },
-    [onOpenGame],
+    [onOpenGame, onExpandedChange],
   )
-
-  /** Sidebar card: show the game on the map; open it directly if it has no pin. */
-  function focusGame(game: GameSummary) {
-    const group = groups.find((g) => g.games.some((x) => x.game_id === game.game_id))
-    if (group) setSelectedKey(group.key)
-    else openGame(game.game_id)
-  }
 
   // Escape collapses the expanded map. Document-level, because focus is often
   // on <body> after clicking the map. Escape inside a text field or an open
@@ -83,10 +78,21 @@ export function MapView({
       const target = event.target as HTMLElement | null
       // (the Collapse button is itself aria-expanded, so exclude it explicitly)
       if (target?.closest('input, textarea, select, [aria-expanded="true"]:not([data-map-toggle])')) return
-      setExpanded(false)
+      onExpandedChange(false)
     }
     document.addEventListener('keydown', onKeyDown)
     return () => document.removeEventListener('keydown', onKeyDown)
+  }, [expanded, onExpandedChange])
+
+  // MAP FEATURE (full-screen map): the page behind must not scroll while the
+  // map covers it.
+  useEffect(() => {
+    if (!expanded) return
+    const previous = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => {
+      document.body.style.overflow = previous
+    }
   }, [expanded])
 
   // Hooks are above; with no API key, show the original placeholder instead.
@@ -107,37 +113,8 @@ export function MapView({
       role={expanded ? 'region' : undefined}
       aria-label={expanded ? 'Expanded map' : undefined}
     >
-      {expanded ? (
-        <aside className={styles.sidebar} aria-label="Games on the map">
-          <div className={styles.sidebarHeader}>
-            <h2 className={styles.sidebarTitle}>
-              {games.length} {games.length === 1 ? 'game' : 'games'}
-            </h2>
-            {games.length > pinned && (
-              <span className={styles.sidebarNote}>
-                {games.length - pinned} without a map pin (online or no address match)
-              </span>
-            )}
-          </div>
-          <div className={styles.sidebarList}>
-            {games.length === 0 ? (
-              <p className={styles.sidebarEmpty}>
-                {filtersActive ? 'No games match your filters.' : 'No games to show.'}
-              </p>
-            ) : (
-              games.map((game) => (
-                <GameCard
-                  key={game.game_id}
-                  game={game}
-                  joined={joinedIds.has(game.game_id)}
-                  onOpen={() => focusGame(game)}
-                />
-              ))
-            )}
-          </div>
-        </aside>
-      ) : null}
-
+      {/* MAP FEATURE (full-screen map): the sidebar game list that used to be
+          shown here while expanded has been removed. */}
       <div className={styles.mapSlot}>
         <GameMap
           groups={groups}
@@ -157,7 +134,7 @@ export function MapView({
             className={styles.toggle}
             aria-expanded={expanded}
             data-map-toggle=""
-            onClick={() => setExpanded((current) => !current)}
+            onClick={() => onExpandedChange(!expanded)} // MAP FEATURE (full-screen map)
           >
             {expanded ? 'Collapse' : 'Expand'}
           </button>

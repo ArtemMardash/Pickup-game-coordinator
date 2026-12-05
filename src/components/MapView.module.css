@@ -4,70 +4,22 @@
   height: 100%;
 }
 
-/* Fills the content area under the nav and (on Explore) the filter bar.
-   --filter-space is set on .app in App.module.css. z-index 20 sits below the
-   nav (40) and filter bar (30) so their menus and search suggestions stay
-   usable while the map is expanded. */
+/* MAP FEATURE (full-screen map): the expanded map covers the WHOLE screen. The
+   nav and filter bar are transparent in this mode and sit on top of it
+   (z-index 40 and 30; this is 20), so only the search bar and the filters stay
+   visible and usable. */
 .overlay {
   position: fixed;
-  inset: calc(var(--nav-height) + var(--filter-space, 0px)) 0 0 0;
+  inset: 0;
   z-index: 20;
-  display: flex;
-  gap: 16px;
-  padding: 16px 28px 20px;
-  background: var(--surface);
   overscroll-behavior: contain;
+  background: var(--surface);
 }
 
 .mapSlot {
   position: relative;
-  flex: 1;
-  min-width: 0;
+  width: 100%;
   height: 100%;
-}
-
-.sidebar {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  flex: 0 0 380px;
-  min-height: 0;
-}
-
-.sidebarHeader {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.sidebarTitle {
-  font-size: 17px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-}
-
-.sidebarNote {
-  font-size: 12.5px;
-  color: var(--text-muted);
-}
-
-.sidebarList {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  min-height: 0;
-  padding-right: 4px;
-  overflow-y: auto;
-  scrollbar-width: thin;
-}
-
-.sidebarEmpty {
-  padding: 10px 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  background: var(--white);
-  color: var(--text-muted);
-  font-size: 13px;
 }
 
 .toggle {

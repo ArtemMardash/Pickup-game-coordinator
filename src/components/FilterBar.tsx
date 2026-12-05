@@ -3,7 +3,7 @@ import { activeFilterCount, EMPTY_FILTERS } from '../lib/filters'
 import type { Filters } from '../lib/filters'
 import { sportEmoji } from '../lib/sport' // MAP FEATURE
 import { LANGUAGES, SPORTS } from '../types'
-import { LocationFilter } from './LocationFilter' // MAP FEATURE
+import { RadiusFilter } from './RadiusFilter' // MAP FEATURE (Radius filter): replaces LocationFilter
 import { FilterMenu } from './ui/FilterMenu'
 import styles from './FilterBar.module.css'
 
@@ -40,6 +40,16 @@ interface FilterBarProps {
    */
   availableSports?: string[]
   availableLanguages?: string[]
+  /**
+   * MAP FEATURE (expanded map): while the map fills the screen the bar turns
+   * transparent and its filters float over the map as a white toolbar.
+   */
+  overMap?: boolean
+  /**
+   * MAP FEATURE (Radius filter): label of the last searched area, which the
+   * radius is drawn around. Null until the user has searched for something.
+   */
+  radiusCenterLabel?: string | null
 }
 
 /** MAP FEATURE: alphabetical option list that never drops a selected value. */
@@ -54,8 +64,12 @@ export function FilterBar({
   onChange,
   availableSports,
   availableLanguages,
+  overMap = false, // MAP FEATURE (expanded map)
+  radiusCenterLabel = null, // MAP FEATURE (Radius filter)
 }: FilterBarProps) {
-  const total = activeFilterCount(filters)
+  // MAP FEATURE (Radius filter): the radius is not a hiding filter (it is not
+  // in activeFilterCount), but "Clear all" still resets it.
+  const total = activeFilterCount(filters) + (filters.radiusMiles !== null ? 1 : 0)
   // MAP FEATURE: use live options when we have them, else the static lists.
   const sportOptions = availableSports
     ? optionsFrom(availableSports, filters.sports).map((o) => ({
@@ -68,7 +82,8 @@ export function FilterBar({
     : LANGUAGE_OPTIONS
 
   return (
-    <div className={styles.bar}>
+    // MAP FEATURE (expanded map): the barOverMap class makes the bar float over the map.
+    <div className={`${styles.bar} ${overMap ? styles.barOverMap : ''}`}>
       <nav className={styles.filters} aria-label="Filters">
         <FilterMenu
           label="Game"
@@ -90,10 +105,12 @@ export function FilterBar({
           selected={filters.languages}
           onChange={(languages) => onChange({ ...filters, languages })}
         />
-        {/* MAP FEATURE (S10.3): filter by area + distance. */}
-        <LocationFilter
-          value={filters.location}
-          onChange={(location) => onChange({ ...filters, location })}
+        {/* MAP FEATURE (Radius filter): replaces the Location filter. A 1-25 mile
+            slider; the map zooms around the last searched area. */}
+        <RadiusFilter
+          value={filters.radiusMiles}
+          onChange={(radiusMiles) => onChange({ ...filters, radiusMiles })}
+          centerLabel={radiusCenterLabel}
         />
         <FilterMenu
           label="Sort"

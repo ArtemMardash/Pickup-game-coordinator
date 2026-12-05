@@ -30,3 +30,20 @@
   background: var(--surface);
   color: var(--text);
 }
+
+/* MAP FEATURE (expanded map): the bar is see-through and lets clicks reach the
+   map; only the filter toolbar itself catches the pointer. */
+.barOverMap {
+  background: transparent;
+  border-bottom-color: transparent;
+  pointer-events: none;
+}
+
+.barOverMap .filters {
+  padding: 5px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--white);
+  box-shadow: var(--shadow-md);
+  pointer-events: auto;
+}

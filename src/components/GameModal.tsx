@@ -3,8 +3,10 @@ import type { FormEvent } from 'react'
 import { isoToLocalInput, plusHoursLocalInput } from '../lib/datetime'
 import type { ApiSkillLevel, GameDetail } from '../lib/endpoints'
 import { EMPTY_FORM, validateGameForm } from '../lib/gameForm'
+import { mapsConfigured } from '../lib/googleMaps' // MAP FEATURE (Create Post location)
 import type { GameFormErrors, GameFormValues } from '../lib/gameForm'
 import { LANGUAGES, SPORTS } from '../types'
+import { PlaceInput } from './PlaceInput' // MAP FEATURE (Create Post location)
 import { Button } from './ui/Button'
 import { Combobox } from './ui/Combobox'
 import type { ComboboxOption } from './ui/Combobox'
@@ -29,6 +31,9 @@ function toFormValues(game: GameDetail): GameFormValues {
     capacity: String(game.capacity),
     language: game.language,
     description: game.description ?? '',
+    // MAP FEATURE (Create Post location): keep the existing pin when editing.
+    latitude: game.latitude,
+    longitude: game.longitude,
   }
 }
 
@@ -123,6 +128,20 @@ export function GameModal({ mode, initial, onSubmit, onClose }: GameModalProps) 
   }
 
   const isEdit = mode === 'edit'
+
+  // MAP FEATURE (Create Post location): same Google Places autocomplete and
+  // geocoding as the search bar. Typing clears any coordinates (the text no
+  // longer matches the picked place); picking a suggestion, or pressing Enter
+  // on a place that geocodes, stores them so the game gets a map pin.
+  const placesOn = mapsConfigured()
+  const [locationNote, setLocationNote] = useState<string | null>(null)
+  const hasPin = values.latitude !== null && values.longitude !== null
+
+  function changeLocationText(text: string) {
+    setValues((current) => ({ ...current, location: text, latitude: null, longitude: null }))
+    setErrors((current) => ({ ...current, location: undefined }))
+    setLocationNote(null)
+  }
 
   return (
     <div
@@ -222,19 +241,58 @@ export function GameModal({ mode, initial, onSubmit, onClose }: GameModalProps) 
               </label>
             </div>
 
-            <label className={styles.field}>
-              <span className={styles.label}>
+            {/* MAP FEATURE (Create Post location): autocomplete list that pins the
+                game on the map, the same way the search bar finds places. Falls
+                back to the plain text box when no Maps API key is set. */}
+            <div className={styles.field}>
+              <span className={styles.label} id={`${titleId}-location`}>
                 Location <span className={styles.required}>*</span>
               </span>
-              <input
-                className={`${styles.input} ${errors.location ? styles.invalid : ''}`}
-                type="text"
-                value={values.location}
-                maxLength={255}
-                onChange={(event) => update('location', event.target.value)}
-              />
+              {placesOn ? (
+                <PlaceInput
+                  value={values.location}
+                  onChange={changeLocationText}
+                  onResolved={(result) => {
+                    if (!result) {
+                      setLocationNote('We could not find that place. Try a suggestion from the list.')
+                      return
+                    }
+                    setLocationNote(null)
+                    setValues((current) => ({
+                      ...current,
+                      latitude: result.lat,
+                      longitude: result.lng,
+                    }))
+                  }}
+                  onError={setLocationNote}
+                  placeholder="Search for a field, court, park, or address"
+                  ariaLabel="Location"
+                  inputClassName={`${styles.input} ${errors.location ? styles.invalid : ''}`}
+                  suggestOnlyWhenTyping
+                />
+              ) : (
+                <input
+                  className={`${styles.input} ${errors.location ? styles.invalid : ''}`}
+                  type="text"
+                  aria-labelledby={`${titleId}-location`}
+                  value={values.location}
+                  maxLength={255}
+                  // MAP FEATURE (Create Post location): changing the text drops the old pin.
+                  onChange={(event) => changeLocationText(event.target.value)}
+                />
+              )}
               {errors.location && <span className={styles.error}>{errors.location}</span>}
-            </label>
+              {placesOn && !errors.location && (
+                <span className={locationNote ? styles.error : styles.hint}>
+                  {locationNote ??
+                    (hasPin
+                      ? '📍 Found on the map. This game will get a pin.'
+                      : values.location.trim()
+                        ? 'Pick a suggestion from the list to pin this game on the map.'
+                        : 'Start typing and choose a suggestion to pin the game on the map.')}
+                </span>
+              )}
+            </div>
 
             <div className={styles.row}>
               <label className={styles.field}>

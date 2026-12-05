@@ -156,3 +156,16 @@
 .pinSelected .pinCount {
   color: var(--text);
 }
+
+/* MAP FEATURE (full-screen map): edge to edge, no card look. */
+.rootExpanded {
+  border: none;
+  border-radius: 0;
+}
+
+/* MAP FEATURE (full-screen map): the nav (search bar) and filter bar float over
+   the top of the map, so push the notices below them. */
+.noticesExpanded {
+  top: calc(var(--nav-height) + var(--filter-space, 0px) + 8px);
+  left: 28px;
+}

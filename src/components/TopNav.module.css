@@ -166,7 +166,7 @@
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   background: var(--white);
-  box-shadow: var(--shadow-md);
+    box-shadow: var(--shadow-md);
 }
 
 .menuHeader {
@@ -214,4 +214,20 @@
 
 .menuItemDanger:hover {
   background: var(--danger-soft);
+}  
+
+/* MAP FEATURE (expanded map): the nav keeps only the search bar. The rest is
+   hidden with visibility (not display) so the search bar stays exactly where
+   it is, and the nav lets clicks through to the map. The search field turns
+   pointer events back on in AreaSearch.module.css. */
+.navOverMap {
+  background: transparent;
+  border-bottom-color: transparent;
+  pointer-events: none;
+}
+
+.navOverMap .brand,
+.navOverMap .tabs,
+.navOverMap .actions {
+  visibility: hidden;
 }
