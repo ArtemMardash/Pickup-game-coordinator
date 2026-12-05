@@ -15,6 +15,8 @@ import { activeFilterCount, EMPTY_FILTERS, toQuery } from './lib/filters'
 import type { Filters } from './lib/filters'
 import { localInputToIso } from './lib/datetime'
 import { coordinatesForPost } from './lib/geocode' // MAP FEATURE
+import type { GeoResult } from './lib/geocode' // MAP FEATURE (Radius filter)
+import type { MapRadius } from './lib/mapGames' // MAP FEATURE (Radius filter)
 import { mapsConfigured } from './lib/googleMaps'
 import type { GameFormValues } from './lib/gameForm'
 import { useAuth } from './state/authContext'
@@ -61,6 +63,12 @@ function Dashboard() {
   const filterOptions = useFilterOptions(version)
   // MAP FEATURE (F9): the latest search-bar search; the map moves to it.
   const [area, setArea] = useState<AreaSearchEvent | null>(null)
+  // MAP FEATURE (Radius filter): the last search that found a real place. The
+  // radius circle is drawn around it (a failed search keeps the previous one).
+  const [searchCenter, setSearchCenter] = useState<GeoResult | null>(null)
+  // MAP FEATURE (full-screen map): lifted here so the nav and filter bar can
+  // float over the map while it is expanded.
+  const [mapExpanded, setMapExpanded] = useState(false)
   const [activeTab, setActiveTab] = useState<Tab>('explore')
   const [selectedId, setSelectedId] = useState<number | null>(null)
   const [modal, setModal] = useState<{ mode: ModalMode; game: GameDetailData | null } | null>(
@@ -79,7 +87,26 @@ function Dashboard() {
     setSelectedId(null)
     setMapFocus(null)
     setFilters(EMPTY_FILTERS)
+    setMapExpanded(false) // MAP FEATURE (full-screen map)
   }, [])
+
+  // MAP FEATURE (Radius filter): remember where the user last searched.
+  const handleSearch = useCallback((event: AreaSearchEvent) => {
+    setArea(event)
+    if (event.result) setSearchCenter(event.result)
+  }, [])
+
+  // MAP FEATURE (Radius filter): the circle for the map, or null when off.
+  // Memoised so unrelated re-renders don't make the map re-zoom.
+  const radiusLat = searchCenter?.lat
+  const radiusLng = searchCenter?.lng
+  const radius = useMemo<MapRadius | null>(
+    () =>
+      filters.radiusMiles !== null && radiusLat !== undefined && radiusLng !== undefined
+        ? { lat: radiusLat, lng: radiusLng, miles: filters.radiusMiles }
+        : null,
+    [filters.radiusMiles, radiusLat, radiusLng],
+  )
   const [loaded, setLoaded] = useState<{
     id: number
     data: GameDetailData | null
@@ -190,10 +217,12 @@ function Dashboard() {
     // be pinned. On edit this also re-sends the existing coordinates, because
     // the backend clears them whenever `location` is sent without any.
     // Never blocks saving: a post that can't be geocoded just has no pin.
-    const coords = await coordinatesForPost(
-      values.location,
-      modal?.mode === 'edit' ? modal.game : null,
-    )
+    // MAP FEATURE (Create Post location): coordinates picked from the
+    // autocomplete list are used as they are; otherwise geocode the typed text.
+    const coords =
+      values.latitude !== null && values.longitude !== null
+        ? { latitude: values.latitude, longitude: values.longitude }
+        : await coordinatesForPost(values.location, modal?.mode === 'edit' ? modal.game : null)
     const body = { ...toRequestBody(values), ...coords }
     if (modal?.mode === 'edit' && modal.game) {
       await update(modal.game.game_id, body)
@@ -211,7 +240,8 @@ function Dashboard() {
         onTabChange={changeTab}
         onCreatePost={() => setModal({ mode: 'create', game: null })}
         onOpenSettings={() => setSettingsOpen(true)}
-        search={<AreaSearch onSearch={setArea} />} // MAP FEATURE (F9)
+        search={<AreaSearch onSearch={handleSearch} floating={mapExpanded} />} // MAP FEATURE (F9, full-screen map)
+        mapExpanded={mapExpanded} // MAP FEATURE (full-screen map)
       />
       {activeTab === 'explore' && (
         <FilterBar
@@ -219,6 +249,8 @@ function Dashboard() {
           onChange={setFilters}
           availableSports={filterOptions?.sports} // MAP FEATURE
           availableLanguages={filterOptions?.languages} // MAP FEATURE
+          overMap={mapExpanded} // MAP FEATURE (full-screen map)
+          radiusCenterLabel={searchCenter?.label ?? null} // MAP FEATURE (Radius filter)
         />
       )}
 
@@ -336,13 +368,14 @@ function Dashboard() {
                 list the cards use, so pins and cards always match (S10.5). */}
             <MapView
               games={visibleGames}
-              joinedIds={joinedIds}
               loading={status === 'loading'}
               area={area}
-              radius={filters.location}
+              radius={radius} // MAP FEATURE (Radius filter)
               filtersActive={activeFilterCount(filters) > 0}
               onClearFilters={() => setFilters({ ...EMPTY_FILTERS, sort: filters.sort })}
               onOpenGame={setSelectedId}
+              expanded={mapExpanded} // MAP FEATURE (full-screen map)
+              onExpandedChange={setMapExpanded} // MAP FEATURE (full-screen map)
               focusTarget={mapFocus}
             />
           </section>
