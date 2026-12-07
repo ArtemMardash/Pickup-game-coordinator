@@ -194,10 +194,13 @@ Plain CSS Modules over the tokens in `src/index.css`. No UI framework.
 
 Frontend:
 
-- Search, filter, and sort render but do nothing; the frontend still uses seed
-  data and does not call the backend yet (see `src/lib/endpoints.ts`)
-- No login, sign-up, or profile screens; Create Post does nothing
-- The map is a placeholder illustration
+- The frontend is connected to the backend: sign-in and sign-up, game list with
+  filters and sort, game details, create/edit/delete, join/leave, a Settings
+  modal (email and non-essential email preference), and the map (see
+  `src/lib/endpoints.ts`)
+- The map needs a Google Maps key; without one it shows a placeholder
+- Still missing: remove-a-player button, a readable player list, live
+  refresh, and form fields for equipment notes, tags and online games
 - Desktop web app only (1440px layout); phone support is out of scope for now
 
 Backend:

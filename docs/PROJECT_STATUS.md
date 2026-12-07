@@ -1,6 +1,6 @@
 # Pickup Game Coordinator: project status
 
-Last updated: 2026-11-10. Based on the project plan (Google Doc), the code on
+Last updated: 2026-12-07. Based on the project plan (Google Doc), the code on
 `main`, and the checks listed in section 7.
 
 This file answers three questions: how does it work today, what is done, and
@@ -44,7 +44,8 @@ BE2 owns games (`models/game.py`, `routers/games.py`, `schemas/game.py`).
    the token in the browser; the server does not revoke tokens, so an old token
    stays valid until it expires.
 5. **Profile** (`GET` / `PATCH /api/users/me`): change email and the
-   `notify_non_critical` preference. Backend only; there is no profile screen.
+   `notify_non_critical` preference. The UI for it is the Settings modal
+   (avatar menu, then Settings); see section 4.
 
 ### 2.2 Games
 
@@ -83,9 +84,12 @@ filter must match; repeating a parameter means "any of these".
   and map always show the same order.
 - **Paging:** `limit` (default 50, max 200) and `offset`; the response includes
   `total`.
-- **Used by the frontend today:** sport, skill level, language, sort, and the
-  location filter. `has_spots`, `q` and `is_online` exist on the server but have
-  no control in the UI.
+- **Used by the frontend today:** sport, skill level, language, sort, and
+  `limit: 200` (the API maximum, so pins are not silently dropped; beyond 200
+  games the list would be cut). The map's radius filter only zooms the map and
+  does not send `lat`/`lng`/`radius_km`, so those server filters are tested but
+  unused by the UI. `has_spots`, `q`, `is_online` and `joined` also have no
+  control in the UI.
 
 ### 2.4 Errors
 
@@ -113,8 +117,10 @@ filter must match; repeating a parameter means "any of these".
 - Data comes from `src/state/useGames.ts`; all paths and types from
   `src/lib/endpoints.ts`.
 - Map and location features (Google Maps pins, previews, address search,
-  location filter) are built but need `VITE_GOOGLE_MAPS_API_KEY`. Without a key
-  the map shows a placeholder. Planned as v2.
+  radius filter, an expanded map, and clicking a game jumps the map to its pin)
+  are built but need `VITE_GOOGLE_MAPS_API_KEY`. Without a key the map shows a
+  placeholder. Authors: Namira7861 (map, radius filter), Jerry Jiang (settings
+  modal, jump to pin). Not verified in a browser with a real key.
 
 ---
 
@@ -123,7 +129,7 @@ filter must match; repeating a parameter means "any of these".
 | Milestone | Backend | Frontend | Overall |
 | --- | --- | --- | --- |
 | M1 Discover games (list, map, preview, area search) | Done (filters, `lat`/`lng`/radius, coordinates stored) | List and detail done; map built but needs a key and is v2 | Mostly done |
-| M2 Accounts (register, login, profile, permissions) | Done (temporary lockout is cut from the MVP, see section 5) | Sign-in/up done; no profile screen | Mostly done |
+| M2 Accounts (register, login, profile, permissions) | Done (temporary lockout is cut from the MVP, see section 5) | Sign-in/up and Settings modal done | Mostly done |
 | M3 Post and join (create, edit, cancel, roster, last-spot) | Done and tested | Create, edit, delete, join, leave done; organizer cannot remove a player from the UI | Mostly done |
 | M4 Filter and sort | Done | Done | Done |
 | M5 Email notifications | Not started | n/a | Not started (v2) |
@@ -135,9 +141,21 @@ filter must match; repeating a parameter means "any of these".
 
 Ordered by what to do first. Items 1-4 come from the latest review.
 
-### Next up for the frontend: profile page (wireframe A.6)
+### Profile and settings (wireframe A.6): done as a Settings modal
 
-Status: not started. The backend is done; this is frontend work only.
+Status: built by Jerry Jiang (commit `c38647e`, 2026-12-01). Opened from the
+avatar menu, then **Settings**. It shows the username (read-only), an editable
+email, and the non-essential-email toggle (item 7 on the dashboard), and handles
+the "email already in use" and invalid-email errors next to the field. This
+covers dashboard items 3, 4 and the UI half of 7. It has not been clicked
+through in a browser by me; I only checked that it builds and that it calls
+`PATCH /api/users/me` with only the fields that changed.
+
+What it does not do (no API for it): change the username or password, or delete
+the account. If the team wants a full-page profile instead of a modal, the spec
+below still applies.
+
+Original spec, kept for reference:
 
 - **Where it lives today:** the top bar shows the user's initials (display only)
   and a "Sign out" button. There is no profile screen.
@@ -261,9 +279,8 @@ stays as is.
 - **Organizer cannot remove a player in the UI.** The endpoint exists
   (`DELETE /api/games/{id}/participants/{user_id}`); the detail view has no
   button. The plan requires it.
-- **No profile screen** (wireframe A.6), now the first frontend to-do (see "Next
-  up for the frontend" above): email and notification preference have
-  an API but no page.
+- **Profile screen** (wireframe A.6): covered by the Settings modal (see "Profile
+  and settings" above). A full-page profile is optional.
 - **Temporary lockout after failed sign-ins: cut.** The plan lists it under M2
   "Security", and BE1's README excludes it from the MVP. Decided 2026-11-19: not
   needed.
