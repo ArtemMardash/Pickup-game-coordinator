@@ -17,9 +17,6 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
   const dialogRef = useRef<HTMLDivElement>(null)
 
   const [email, setEmail] = useState(user?.email ?? '')
-  const [notifyNonCritical, setNotifyNonCritical] = useState(
-    user?.notify_non_critical ?? true,
-  )
   // Field errors sit under the field that caused them; `formError` covers
   // everything else (network, server), which no single field can own.
   const [emailError, setEmailError] = useState<string | null>(null)
@@ -36,8 +33,7 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
   if (!user) return null
 
   const emailChanged = email.trim() !== user.email
-  const notifyChanged = notifyNonCritical !== user.notify_non_critical
-  const dirty = emailChanged || notifyChanged
+  const dirty = emailChanged
 
   /** On the dialog, not on document, so Escape cannot also reach another modal. */
   function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
@@ -52,13 +48,10 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
     setSaved(null)
     setBusy(true)
     try {
-      // Only changed fields: the server rejects a body with no fields, and an
-      // unchanged email would still be re-checked for uniqueness.
-      await updateProfile({
-        ...(emailChanged ? { email: email.trim() } : {}),
-        ...(notifyChanged ? { notify_non_critical: notifyNonCritical } : {}),
-      })
-      setSaved(emailChanged ? 'email' : 'plain')
+      // Email is the only editable field; `dirty` guarantees it changed, so the
+      // body is never empty (the server rejects an empty update).
+      await updateProfile({ email: email.trim() })
+      setSaved('email')
     } catch (cause) {
       const message = cause instanceof Error ? cause.message : 'Could not save changes'
       // 409 (taken) and 422 (malformed) are about the address itself, so the
@@ -179,32 +172,10 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
               Notifications
             </h3>
 
-            <label className={styles.toggle}>
-              <input
-                className={styles.checkbox}
-                type="checkbox"
-                checked={notifyNonCritical}
-                onChange={(event) => {
-                  setNotifyNonCritical(event.target.checked)
-                  setFormError(null)
-                  setSaved(null)
-                }}
-              />
-              <span className={styles.toggleBody}>
-                <span className={styles.toggleLabel}>
-                  Email me when someone joins or leaves my games
-                </span>
-                <span className={styles.hint}>
-                  Only these low-priority updates can be turned off. Time, location
-                  and cancellation notices are always sent while you are on a
-                  roster.
-                </span>
-              </span>
-            </label>
-
-            <p className={styles.notice}>
-              Email delivery is not switched on yet, so nothing is sent either way.
-              Your choice is saved and will apply once it is.
+            <p className={styles.hint}>
+              We email you when you join a game, and when a game you joined is
+              cancelled or its time or location changes. These emails are
+              always sent.
             </p>
           </section>
 
