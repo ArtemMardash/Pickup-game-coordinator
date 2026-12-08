@@ -4,17 +4,18 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.database import get_db
-from app.models.user import User
-from app.schemas.user import UserCreate, UserRead
-from app.security import hash_password
+
+from ..database import get_db
+from ..models.user import User
+from ..schemas.user import UserCreate, UserRead
+from ..security import hash_password
 
 from fastapi import Response
 from sqlalchemy import func, select
 
-from app.config import settings
-from app.schemas.auth import LoginRequest, TokenResponse
-from app.security import create_access_token, verify_password
+from ..config import settings
+from ..schemas.auth import LoginRequest, TokenResponse
+from ..security import create_access_token, verify_password
 
 
 router = APIRouter(prefix="/api/auth", tags=["Authentication"])

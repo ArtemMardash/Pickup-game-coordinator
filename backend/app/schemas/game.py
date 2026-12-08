@@ -10,7 +10,7 @@ from pydantic import (
     model_validator,
 )
 
-from app.models.game import MAX_GAME_HOURS, SkillLevel
+from ..models.game import MAX_GAME_HOURS, SkillLevel
 
 MAX_DURATION = timedelta(hours=MAX_GAME_HOURS)
 

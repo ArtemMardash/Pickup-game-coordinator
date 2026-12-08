@@ -47,6 +47,10 @@ Settings are read from `backend/.env` (see `.env.example`). Never commit `.env`.
 | `DB_PASSWORD` | none (required) | Database password. Choose your own; it is never stored in the repo |
 | `JWT_SECRET_KEY` | none (required) | Signing key, at least 32 characters (see "Login" below) |
 | `ACCESS_TOKEN_EXPIRE_MINUTES` | `30` | JWT lifetime |
+| `EMAIL_BACKEND` | `console` | `console` prints emails in the terminal; `smtp` sends them through Gmail |
+| `SMTP_USERNAME`, `SMTP_PASSWORD` | none | Required when `EMAIL_BACKEND=smtp`. For Gmail the password is an app password, not the account password |
+| `SMTP_HOST`, `SMTP_PORT`, `EMAIL_FROM` | `smtp.gmail.com`, `587`, the username | Optional mail server and sender address |
+| `EMAIL_RETRY_WINDOW_SECONDS` | `3600` | How long a failed email keeps being retried |
 | `CORS_ORIGINS` | `http://localhost:5173,http://127.0.0.1:5173` | Comma-separated frontend origins |
 
 `docker compose` creates the `pug_app` login and the `pug` database from these
@@ -269,3 +273,42 @@ clears the old ones so the pin never points at the wrong place.
 The notification preference applies to optional notifications.
 Critical cancellation, time-change, and location-change emails will
 remain mandatory when the email service is implemented.
+
+## Emails
+
+Three emails exist:
+
+| Event | Who gets it | If the mail server is down |
+| --- | --- | --- |
+| The organizer deletes (cancels) a game | Everyone on the roster except the organizer | Retried for up to an hour |
+| The organizer changes the start time, end time or location | Everyone on the roster except the organizer | Retried for up to an hour |
+| A player joins a game | The player who joined (a confirmation) | Tried once |
+
+There is no opt-out: every email goes to everyone it applies to. Nothing else
+sends email: edits to the title, description,
+skill level, capacity and so on, leaving, being removed, and games that end by
+themselves are silent. One edit sends one email per player, listing everything
+that changed (an edit that changes nothing sends none). Times in emails are in UTC.
+
+How it works (`app/services/`):
+
+- `email.py` has the single `send_email()` function. It runs as a FastAPI
+  background task after the response, so requests never wait for mail.
+- By default (`EMAIL_BACKEND=console`) emails are printed in the backend
+  terminal and nothing is sent. Set `EMAIL_BACKEND=smtp` plus `SMTP_USERNAME` and
+  `SMTP_PASSWORD` to send through Gmail (limit about 500 recipients a day). The
+  backend refuses to start if `smtp` is chosen without credentials.
+- If the mail server is temporarily unavailable, a critical email is retried
+  (after 30 s, 1 min, 2 min, then every 5 min) for up to
+  `EMAIL_RETRY_WINDOW_SECONDS`. The join confirmation is tried once.
+  Permanent failures such as a wrong password are logged and not retried. A
+  failing email never makes the API request fail.
+- Retries live in memory only: restarting the server drops any that are
+  pending. There is no job queue.
+- `notifications.py` builds the messages and decides who gets them.
+- Tests never send real email, even if `backend/.env` has Gmail credentials:
+  `tests/conftest.py` swaps in a sender that does nothing.
+
+The `notify_non_critical` field on users (and in `PATCH /api/users/me`) is still
+stored but is no longer used: the frontend has no toggle for it and no email
+checks it. It can be dropped later with a migration.

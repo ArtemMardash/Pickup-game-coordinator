@@ -3,10 +3,10 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from app.config import settings
-from app.routers.auth import router as auth_router
-from app.routers.games import router as games_router
-from app.routers.users import router as users_router
+from .config import settings
+from .routers.auth import router as auth_router
+from .routers.games import router as games_router
+from .routers.users import router as users_router
 
 app = FastAPI(title="Pickup Game Coordinator API")
 

@@ -4,7 +4,7 @@ from uuid import UUID, uuid4
 from sqlalchemy import Boolean, DateTime, Index, String, Uuid, func, text
 from sqlalchemy.orm import Mapped, mapped_column
 
-from app.database import Base
+from ..database import Base
 
 
 class User(Base):

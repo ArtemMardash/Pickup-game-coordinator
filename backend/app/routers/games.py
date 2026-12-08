@@ -8,21 +8,21 @@ from datetime import datetime, timezone
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status
 from sqlalchemy import Select, case, delete, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.database import get_db
-from app.deps import CurrentUser
-from app.models.game import (
+from ..database import get_db
+from ..deps import CurrentUser
+from ..models.game import (
     MAX_GAME_HOURS,
     SKILL_LEVEL_ORDER,
     Game,
     GameParticipant,
     SkillLevel,
 )
-from app.schemas.game import (
+from ..schemas.game import (
     MAX_DURATION,
     GameCreate,
     GameCreated,
@@ -35,6 +35,8 @@ from app.schemas.game import (
     ParticipantRead,
     PlayerList,
 )
+from ..services import notifications
+from ..services.email import send_emails
 
 router = APIRouter(prefix="/api/games", tags=["Games"])
 
@@ -333,12 +335,14 @@ def update_game(
     payload: GameUpdate,
     current_user: CurrentUser,
     db: DatabaseSession,
+    background_tasks: BackgroundTasks,
 ) -> GameRead:
     game = get_game_or_error(db, game_id, lock=True)
 
     if game.organizer_id != current_user.id:
         raise api_error(403, "notOrganizer", "Only the organizer can edit this game")
 
+    before = notifications.GameSnapshot.of(game)
     changes = payload.model_dump(exclude_unset=True)
 
     if "skill_level" in changes:
@@ -377,12 +381,26 @@ def update_game(
 
     db.commit()
     db.refresh(game)
+
+    # Joined players must hear about a new time or location (plan, milestone 5).
+    # The email is sent in the background, after the response.
+    changed = notifications.detect_changes(before, game)
+    if changed:
+        emails = notifications.change_emails(
+            game, changed, notifications.roster_recipients(game)
+        )
+        if emails:
+            background_tasks.add_task(send_emails, emails)
+
     return to_read(game)
 
 
 @router.delete("/{game_id}", response_model=GameDeleted)
 def delete_game(
-    game_id: int, current_user: CurrentUser, db: DatabaseSession
+    game_id: int,
+    current_user: CurrentUser,
+    db: DatabaseSession,
+    background_tasks: BackgroundTasks,
 ) -> GameDeleted:
     """Cancel / end a game. The post and its player list are removed (S1.2, S4.1)."""
     game = get_game_or_error(db, game_id, lock=True)
@@ -390,8 +408,15 @@ def delete_game(
     if game.organizer_id != current_user.id:
         raise api_error(403, "notOrganizer", "Only the organizer can delete this game")
 
+    # Build the cancellation emails now: the roster is deleted with the game.
+    # They are only scheduled once the delete has succeeded.
+    emails = notifications.cancellation_emails(game, notifications.roster_recipients(game))
+
     db.delete(game)
     db.commit()
+
+    if emails:
+        background_tasks.add_task(send_emails, emails)
     return GameDeleted(game_id=game_id)
 
 
@@ -401,7 +426,12 @@ def delete_game(
 
 
 @router.post("/{game_id}/join", response_model=JoinResult)
-def join_game(game_id: int, current_user: CurrentUser, db: DatabaseSession) -> JoinResult:
+def join_game(
+    game_id: int,
+    current_user: CurrentUser,
+    db: DatabaseSession,
+    background_tasks: BackgroundTasks,
+) -> JoinResult:
     # The row lock serialises concurrent joins: with one spot left, exactly
     # one request gets in and the other sees "gameFull".
     game = get_game_or_error(db, game_id, lock=True)
@@ -420,6 +450,12 @@ def join_game(game_id: int, current_user: CurrentUser, db: DatabaseSession) -> J
     except IntegrityError:
         db.rollback()
         raise api_error(409, "alreadyJoined", "You have already joined this game")
+
+    # Confirmation email to the player who joined, sent after the response.
+    confirmation = notifications.join_confirmation_email(
+        game, current_user, players_joined=joined + 1
+    )
+    background_tasks.add_task(send_emails, [confirmation])
 
     return JoinResult(
         message="Joined game successfully",

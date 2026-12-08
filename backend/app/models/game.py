@@ -19,8 +19,8 @@ from sqlalchemy import (
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
-from app.database import Base
-from app.models.user import User
+from ..database import Base
+from ..models.user import User
 
 
 class SkillLevel(str, enum.Enum):

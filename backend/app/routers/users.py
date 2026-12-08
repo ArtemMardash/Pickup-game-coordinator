@@ -4,10 +4,10 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.database import get_db
-from app.deps import CurrentUser
-from app.models.user import User
-from app.schemas.user import UserRead, UserUpdate
+from ..database import get_db
+from ..deps import CurrentUser
+from ..models.user import User
+from ..schemas.user import UserRead, UserUpdate
 
 
 router = APIRouter(prefix="/api/users", tags=["Users"])
