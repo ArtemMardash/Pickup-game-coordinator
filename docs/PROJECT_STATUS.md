@@ -43,9 +43,10 @@ BE2 owns games (`models/game.py`, `routers/games.py`, `schemas/game.py`).
 4. Any `401` from the server signs the user out in the UI. Logging out clears
    the token in the browser; the server does not revoke tokens, so an old token
    stays valid until it expires.
-5. **Profile** (`GET` / `PATCH /api/users/me`): change email and the
-   `notify_non_critical` preference. The UI for it is the Settings modal
-   (avatar menu, then Settings); see section 4.
+5. **Profile** (`GET` / `PATCH /api/users/me`): change email. The UI for it is
+   the Settings modal (avatar menu, then Settings); see section 4. The
+   `notify_non_critical` field still exists in the API but is unused (see
+   "Emails to players").
 
 ### 2.2 Games
 
@@ -132,7 +133,7 @@ filter must match; repeating a parameter means "any of these".
 | M2 Accounts (register, login, profile, permissions) | Done (temporary lockout is cut from the MVP, see section 5) | Sign-in/up and Settings modal done | Mostly done |
 | M3 Post and join (create, edit, cancel, roster, last-spot) | Done and tested | Create, edit, delete, join, leave done; organizer cannot remove a player from the UI | Mostly done |
 | M4 Filter and sort | Done | Done | Done |
-| M5 Email notifications | Not started | n/a | Not started (v2) |
+| M5 Email notifications | Built, tested, real Gmail delivery verified | Settings modal has an info note; nothing else needed | Done (use a dedicated Gmail account for the demo) |
 | Final week: end-to-end testing, demo build | n/a | n/a | Not started |
 
 ---
@@ -145,11 +146,12 @@ Ordered by what to do first. Items 1-4 come from the latest review.
 
 Status: built by Jerry Jiang (commit `c38647e`, 2026-12-01). Opened from the
 avatar menu, then **Settings**. It shows the username (read-only), an editable
-email, and the non-essential-email toggle (item 7 on the dashboard), and handles
-the "email already in use" and invalid-email errors next to the field. This
-covers dashboard items 3, 4 and the UI half of 7. It has not been clicked
-through in a browser by me; I only checked that it builds and that it calls
-`PATCH /api/users/me` with only the fields that changed.
+email, and a short note about which emails are sent, and handles the "email
+already in use" and invalid-email errors next to the field. This covers
+dashboard items 3 and 4. The notification toggle it originally had (item 7) was
+removed on 2026-12-07 because every email now goes to everyone. It has not been
+clicked through in a browser by me; I only checked that it builds and that it
+calls `PATCH /api/users/me`.
 
 What it does not do (no API for it): change the username or password, or delete
 the account. If the team wants a full-page profile instead of a modal, the spec
@@ -218,24 +220,52 @@ Status: deferred; not implemented.
   or trusted from the browser. The browser route is already built.
 - **Needs:** a Google Maps key with HTTP-referrer restrictions.
 
-### 3. Emails to players (v2)
+### 3. Emails to players
 
-Nothing exists yet: no `services/email.py`, no SMTP settings, no retry queue.
-Editing or cancelling a game notifies nobody.
+Status: built, tested, and verified with real Gmail delivery on 2026-12-07 (join, location change and cancellation emails all arrived).
 
-- **Who gets what:** players on the roster, except the organizer, for
-  cancellation, time change and location change. These are *critical*: they are
-  sent even if the player turned off `notify_non_critical`.
-  `participant_update` (someone joined or left) is non-critical and respects the
-  opt-out.
-- **How:** one `send_email()` function, called in the background so requests
-  never wait. A real Gmail SMTP sender, and a fake sender for tests.
-- **Retries:** critical emails retry for up to 1 hour (`email_jobs` table in
-  the plan).
-- **Where it plugs in:** `PATCH /api/games/{id}` (time or location changed) and
-  `DELETE /api/games/{id}` (the roster must be read *before* the delete).
-- **Needs:** a dedicated Gmail account with an app password (Gmail SMTP limit is
-  about 500 recipients a day); new env vars for it.
+Scope decided 2026-12-07: the two mandatory emails from the plan plus a
+confirmation to the player who joins a game. Every email goes to everyone it
+applies to; there is no opt-out and no toggle (dashboard item 7 was dropped).
+No background job runner. Host emails ("someone joined", "game is full") and
+the "not enough players" reminder are not built.
+
+- **What is sent:** to everyone on the roster except the organizer, when the
+  organizer (1) deletes the game, or (2) changes the start time, end time or
+  location. One edit sends one email per player listing every change. Edits to
+  anything else, leaving, being removed, and games that end by themselves send
+  nothing.
+- **Join confirmation:** the player who joins gets "You joined <game>" with
+  time, place, organizer and spots left. It is tried once (not retried). The
+  organizer joining their own game cannot happen, so they get none.
+- **How:** `backend/app/services/email.py` has the single `send_email()`; it runs
+  as a FastAPI background task, so requests never wait. `notifications.py` builds
+  the messages. See "Emails" in `backend/README.md`.
+- **Console sender (default):** emails are printed in the backend terminal. No
+  mail account is needed. Real sending is on only for whoever sets
+  `EMAIL_BACKEND=smtp` and credentials in their own `backend/.env`. Checked on the real server: a title-only edit printed
+  nothing; a location edit and a cancel each printed the right email.
+- **Retries:** a failed email retries after 30 s, 1 min, 2 min, then every 5 min
+  for up to one hour; permanent failures (wrong password) are logged and not
+  retried. Retries live in memory, so a server restart drops pending ones (no
+  `email_jobs` table).
+- **Tests never send real email:** `backend/tests/conftest.py` replaces the
+  sender for every test, so having Gmail credentials in `backend/.env` cannot
+  make the test suite email anyone. (Verified with a dead SMTP port as a
+  tripwire: no test reached the real sender.)
+- **Tests:** 59 new (163 in total), including that retrying emails do not hold up
+  healthy ones, that the organizer is never emailed, that a leftover
+  `notify_non_critical = false` silences nothing, and that failed joins send
+  nothing.
+- **Still to do:**
+  1. Gmail is configured on one developer machine using a personal account.
+     Before a demo or deployment, create a dedicated Gmail account and a new
+     app password, and keep it only in `backend/.env` (never in chat or git).
+     Emails then show that account as the sender.
+  2. Optional cleanup: the unused `notify_non_critical` column and API field can
+     be dropped with a migration (it touches BE1's code and tests).
+  3. Emails state times in UTC (the server stores exact moments, not the
+     organizer's timezone).
 
 ### 4. Create-game form UX (frontend)
 
@@ -341,8 +371,8 @@ backend/app/
   models/user.py        BE1      models/game.py        BE2
   routers/auth.py       BE1      routers/games.py      BE2
   routers/users.py      BE1      schemas/game.py       BE2
-  deps.py               BE1      services/email.py     BE1 (not written yet)
-  security.py           BE1      services/geocode.py   BE1 (not written yet)
+  deps.py               BE1      services/email.py     BE2 (sender, retries)
+  security.py           BE1      services/notifications.py  BE2 (email text); geocode.py not written (browser geocodes)
   main.py               BE1 (BE2 registers the games router)
 src/lib/endpoints.ts    API reference for the frontend (keep in sync with backend)
 ```

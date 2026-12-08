@@ -196,7 +196,7 @@ Frontend:
 
 - The frontend is connected to the backend: sign-in and sign-up, game list with
   filters and sort, game details, create/edit/delete, join/leave, a Settings
-  modal (email and non-essential email preference), and the map (see
+  modal (change email), and the map (see
   `src/lib/endpoints.ts`)
 - The map needs a Google Maps key; without one it shows a placeholder
 - Still missing: remove-a-player button, a readable player list, live
@@ -208,5 +208,5 @@ Backend:
 - Accounts, games, lobbies, filtering and sorting are done and tested
 - Geocoding: the server stores latitude/longitude but does not look addresses
   up; the client sends them (for example from Google Places)
-- Email notifications for cancelled or changed games are not implemented
+- Emails (cancelled game, changed time/location, join confirmation) are built; they print to the backend terminal unless Gmail credentials are set (see `backend/README.md`)
 - Ended games are deleted the next time the game list is read, not on a timer
