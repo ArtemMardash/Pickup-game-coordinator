@@ -593,3 +593,162 @@ def test_invalid_username_update_leaves_account_unchanged(
         "/api/users/me",
         headers=headers,
     ).json() == original    
+
+def test_password_change_updates_hash_and_login(
+    authenticated_account,
+    registration_payload,
+):
+    client, session, original, headers = authenticated_account
+    user_id = UUID(original["id"])
+    old_password = registration_payload["password"]
+    new_password = "UpdatedPassword456!"
+
+    old_hash = session.get(User, user_id).password_hash
+
+    response = client.post(
+        "/api/users/me/password",
+        json={
+            "current_password": old_password,
+            "new_password": new_password,
+        },
+        headers=headers,
+    )
+
+    assert response.status_code == 204
+    assert response.content == b""
+
+    session.expire_all()
+    stored = session.get(User, user_id)
+    assert stored.password_hash != old_hash
+    assert stored.password_hash != new_password
+    assert verify_password(new_password, stored.password_hash)
+    assert not verify_password(old_password, stored.password_hash)
+
+    old_login = client.post(
+        "/api/auth/login",
+        json={"email": original["email"], "password": old_password},
+    )
+    assert old_login.status_code == 401
+
+    new_login = client.post(
+        "/api/auth/login",
+        json={"email": original["email"], "password": new_password},
+    )
+    assert new_login.status_code == 200
+
+    # Existing tokens remain valid under the current session design.
+    profile = client.get("/api/users/me", headers=headers)
+    assert profile.status_code == 200
+    assert profile.json() == original
+
+
+def test_password_change_rejects_incorrect_current_password(
+    authenticated_account,
+    registration_payload,
+):
+    client, session, original, headers = authenticated_account
+    user_id = UUID(original["id"])
+    old_hash = session.get(User, user_id).password_hash
+
+    response = client.post(
+        "/api/users/me/password",
+        json={
+            "current_password": "IncorrectPassword!",
+            "new_password": "UpdatedPassword456!",
+        },
+        headers=headers,
+    )
+
+    assert response.status_code == 403
+    assert response.json() == {"detail": "Current password is incorrect"}
+
+    session.expire_all()
+    stored = session.get(User, user_id)
+    assert stored.password_hash == old_hash
+    assert verify_password(
+        registration_payload["password"],
+        stored.password_hash,
+    )
+
+
+@pytest.mark.parametrize(
+    "new_password",
+    ["short", "a" * 73, "é" * 37, ""],
+)
+def test_password_change_rejects_invalid_new_password(
+    authenticated_account,
+    registration_payload,
+    new_password,
+):
+    client, session, original, headers = authenticated_account
+    user_id = UUID(original["id"])
+    old_hash = session.get(User, user_id).password_hash
+
+    response = client.post(
+        "/api/users/me/password",
+        json={
+            "current_password": registration_payload["password"],
+            "new_password": new_password,
+        },
+        headers=headers,
+    )
+
+    assert response.status_code == 422
+
+    for error in response.json()["detail"]:
+        assert "input" not in error
+        assert "ctx" not in error
+
+    session.expire_all()
+    assert session.get(User, user_id).password_hash == old_hash
+
+
+def test_password_change_requires_authentication(registration_context):
+    client, _ = registration_context
+
+    response = client.post(
+        "/api/users/me/password",
+        json={
+            "current_password": "ExamplePass123!",
+            "new_password": "UpdatedPassword456!",
+        },
+    )
+
+    assert response.status_code == 401
+
+
+def test_password_change_does_not_change_other_accounts(
+    authenticated_account,
+    registration_payload,
+):
+    client, session, _, headers = authenticated_account
+
+    other_payload = {
+        "username": f"other_{uuid4().hex}",
+        "email": f"other_{uuid4().hex}@example.com",
+        "password": "OtherPassword123!",
+    }
+    other = client.post("/api/auth/register", json=other_payload)
+    assert other.status_code == 201
+
+    other_id = UUID(other.json()["id"])
+    other_hash = session.get(User, other_id).password_hash
+
+    response = client.post(
+        "/api/users/me/password",
+        json={
+            "current_password": registration_payload["password"],
+            "new_password": "UpdatedPassword456!",
+        },
+        headers=headers,
+    )
+
+    assert response.status_code == 204
+
+    session.expire_all()
+    other_user = session.get(User, other_id)
+    assert other_user.password_hash == other_hash
+    assert verify_password(
+        other_payload["password"],
+        other_user.password_hash,
+    )

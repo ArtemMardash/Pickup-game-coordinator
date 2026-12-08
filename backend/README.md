@@ -312,3 +312,41 @@ How it works (`app/services/`):
 The `notify_non_critical` field on users (and in `PATCH /api/users/me`) is still
 stored but is no longer used: the frontend has no toggle for it and no email
 checks it. It can be dropped later with a migration.
+
+### Username updates
+
+`PATCH /api/users/me` also accepts `username`.
+
+Usernames must contain 3–50 characters after trimming surrounding
+whitespace and must be unique regardless of capitalization.
+A taken username returns `409` with "Username is already in use".
+
+Username changes preserve the account UUID and game ownership.
+Login continues to use email and password.
+If any field conflicts, the entire profile update is rolled back.
+
+### Password changes
+
+`POST /api/users/me/password` requires a bearer token and JSON:
+
+```json
+{
+  "current_password": "ExamplePass123!",
+  "new_password": "UpdatedPassword456!"
+}
+```
+
+The current password must be correct. New passwords require at least
+8 characters and at most 72 UTF-8 bytes. Passwords are not trimmed.
+
+Responses:
+- `204`: password changed; no response body.
+- `403`: current password is incorrect.
+- `401`: missing or invalid authentication.
+- `422`: invalid request.
+
+Only the authenticated account is updated. The new password is stored
+as a bcrypt hash. Existing JWTs remain valid until expiration.
+
+Settings provides a separate password-change form with confirmation.
+Password fields clear after a successful change.

@@ -63,3 +63,24 @@ class UserUpdate(BaseModel):
                 raise ValueError(f"{field} must not be null")
 
         return self
+
+class PasswordChange(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    current_password: str = Field(
+        min_length=1,
+        max_length=72,
+        repr=False,
+    )
+    new_password: str = Field(
+        min_length=8,
+        max_length=72,
+        repr=False,
+    )
+
+    @field_validator("new_password")
+    @classmethod
+    def validate_new_password_bytes(cls, value: str) -> str:
+        if len(value.encode("utf-8")) > 72:
+            raise ValueError("Password must not exceed 72 UTF-8 bytes")
+        return value

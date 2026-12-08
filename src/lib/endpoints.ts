@@ -342,6 +342,8 @@ export const endpoints = {
     me: '/api/users/me',
     /** PATCH UpdateProfileRequest -> UserProfile */
     updateMe: '/api/users/me',
+    /** POST PasswordChangeRequest -> 204 No Content */
+    changePassword: '/api/users/me/password',
   },
   games: {
     /** GET -> GameList */

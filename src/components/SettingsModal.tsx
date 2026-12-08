@@ -5,9 +5,10 @@ import { initialsOf } from '../lib/avatar'
 import { useAuth } from '../state/authContext'
 import { Button } from './ui/Button'
 import styles from './SettingsModal.module.css'
+import { PasswordChangeForm } from './PasswordChangeForm'
 
 /**
- * Updates username and email. Password changes are implemented separately.
+ * Profile settings with a separate password-change form.
  */
 
 export function SettingsModal({ onClose }: { onClose: () => void }) {
@@ -202,19 +203,6 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
               )}
             </div>
 
-            <div className={styles.field}>
-              <span className={styles.label}>Password</span>
-              <input
-                className={`${styles.input} ${styles.readOnly}`}
-                type="password"
-                value="••••••••"
-                readOnly
-                aria-describedby={`${titleId}-password-note`}
-              />
-              <span className={styles.hint} id={`${titleId}-password-note`}>
-                Changing your password is not available yet.
-              </span>
-            </div>
           </section>
 
           <section className={styles.section} aria-labelledby={`${titleId}-notify`}>
@@ -257,6 +245,7 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
             </Button>
           </footer>
         </form>
+        <PasswordChangeForm />
       </div>
     </div>
   )
