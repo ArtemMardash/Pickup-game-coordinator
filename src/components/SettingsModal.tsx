@@ -7,14 +7,18 @@ import { Button } from './ui/Button'
 import styles from './SettingsModal.module.css'
 import { PasswordChangeForm } from './PasswordChangeForm'
 
-/**
- * Profile settings with a separate password-change form.
- */
+type Tab = 'account' | 'password'
+
+const TABS: { id: Tab; label: string }[] = [
+  { id: 'account', label: 'Account' },
+  { id: 'password', label: 'Password' },
+]
 
 export function SettingsModal({ onClose }: { onClose: () => void }) {
   const { user, updateProfile } = useAuth()
   const titleId = useId()
   const dialogRef = useRef<HTMLDivElement>(null)
+  const [tab, setTab] = useState<Tab>('account')
 
   const [username, setUsername] = useState(user?.username ?? '')
   const [usernameError, setUsernameError] = useState<string | null>(null)
@@ -41,6 +45,17 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
   /** On the dialog, not on document, so Escape cannot also reach another modal. */
   function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     if (event.key === 'Escape') onClose()
+  }
+
+  /** Arrow keys move between tabs, as the ARIA tabs pattern requires. */
+  function handleTabKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
+    const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0
+    if (step === 0) return
+    event.preventDefault()
+    const index = TABS.findIndex((item) => item.id === tab)
+    const next = TABS[(index + step + TABS.length) % TABS.length]!
+    setTab(next.id)
+    document.getElementById(`${titleId}-tab-${next.id}`)?.focus()
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -129,123 +144,147 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
           </button>
         </header>
 
-        <form className={styles.form} onSubmit={handleSubmit}>
-          <section className={styles.section} aria-labelledby={`${titleId}-account`}>
-            <h3 className={styles.sectionTitle} id={`${titleId}-account`}>
-              Account
-            </h3>
-
-            <label className={styles.field}>
-              <span className={styles.label}>Email</span>
-              <input
-                className={`${styles.input} ${emailError ? styles.inputInvalid : ''}`}
-                type="email"
-                name="email"
-                value={email}
-                onChange={(event) => {
-                  setEmail(event.target.value)
-                  setEmailError(null)
-                  setFormError(null)
-                  setSaved(null)
-                }}
-                autoComplete="email"
-                required
-                maxLength={254}
-                aria-invalid={emailError ? true : undefined}
-                aria-describedby={emailError ? `${titleId}-email-error` : undefined}
-              />
-              {emailError && (
-                <span className={styles.fieldError} id={`${titleId}-email-error`} role="alert">
-                  {emailError}
-                </span>
-              )}
-              {saved === 'email' && (
-                <span className={styles.savedNote}>
-                  Sign in with your new email next time.
-                </span>
-              )}
-            </label>
-
-            <div className={styles.field}>
-              <label className={styles.label} htmlFor={`${titleId}-username`}>
-                Username
-              </label>
-              <input
-                id={`${titleId}-username`}
-                className={`${styles.input} ${usernameError ? styles.inputInvalid : ''}`}
-                type="text"
-                name="username"
-                value={username}
-                onChange={(event) => {
-                  setUsername(event.target.value)
-                  setUsernameError(null)
-                  setFormError(null)
-                  setSaved(null)
-                }}
-                autoComplete="username"
-                required
-                minLength={3}
-                maxLength={50}
-                disabled={busy}
-                aria-invalid={usernameError ? true : undefined}
-                aria-describedby={
-                  usernameError ? `${titleId}-username-error` : undefined
-                }
-              />
-              {usernameError && (
-                <span
-                  className={styles.fieldError}
-                  id={`${titleId}-username-error`}
-                  role="alert"
-                >
-                  {usernameError}
-                </span>
-              )}
-            </div>
-
-          </section>
-
-          <section className={styles.section} aria-labelledby={`${titleId}-notify`}>
-            <h3 className={styles.sectionTitle} id={`${titleId}-notify`}>
-              Notifications
-            </h3>
-
-            <p className={styles.hint}>
-              We email you when you join a game, and when a game you joined is
-              cancelled or its time or location changes. These emails are
-              always sent.
-            </p>
-          </section>
-
-          {formError && (
-            <p className={styles.error} role="alert">
-              {formError}
-            </p>
-          )}
-
-          <footer className={styles.footer}>
-            {/* Visually the button shows "Saved"; this announces the same thing
-                to screen readers, which miss a label swap on a passed button. */}
-            <span className="visually-hidden" role="status">
-              {saved === 'email'
-                ? 'Saved. Sign in with your new email next time.'
-                : saved
-                  ? 'Saved.'
-                  : ''}
-            </span>
-            <Button type="button" variant="secondary" onClick={onClose}>
-              Close
-            </Button>
-            <Button
-              type="submit"
-              className={`${styles.saveButton} ${saved ? styles.savedButton : ''}`}
-              disabled={busy || !dirty}
+        <div className={styles.tabs} role="tablist" aria-label="Settings sections">
+          {TABS.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              role="tab"
+              id={`${titleId}-tab-${item.id}`}
+              aria-selected={tab === item.id}
+              aria-controls={`${titleId}-panel-${item.id}`}
+              tabIndex={tab === item.id ? 0 : -1}
+              className={`${styles.tab} ${tab === item.id ? styles.tabActive : ''}`}
+              onClick={() => setTab(item.id)}
+              onKeyDown={handleTabKeyDown}
             >
-              {busy ? 'Saving…' : saved ? '✓ Saved' : 'Save changes'}
-            </Button>
-          </footer>
-        </form>
-        <PasswordChangeForm />
+              {item.label}
+            </button>
+          ))}
+        </div>
+
+        {tab === 'account' ? (
+          <form
+            className={styles.form}
+            onSubmit={handleSubmit}
+            role="tabpanel"
+            id={`${titleId}-panel-account`}
+            aria-labelledby={`${titleId}-tab-account`}
+          >
+            <section className={styles.section}>
+              <label className={styles.field}>
+                <span className={styles.label}>Email</span>
+                <input
+                  className={`${styles.input} ${emailError ? styles.inputInvalid : ''}`}
+                  type="email"
+                  name="email"
+                  value={email}
+                  onChange={(event) => {
+                    setEmail(event.target.value)
+                    setEmailError(null)
+                    setFormError(null)
+                    setSaved(null)
+                  }}
+                  autoComplete="email"
+                  required
+                  maxLength={254}
+                  aria-invalid={emailError ? true : undefined}
+                  aria-describedby={emailError ? `${titleId}-email-error` : undefined}
+                />
+                {emailError && (
+                  <span
+                    className={styles.fieldError}
+                    id={`${titleId}-email-error`}
+                    role="alert"
+                  >
+                    {emailError}
+                  </span>
+                )}
+                {saved === 'email' && (
+                  <span className={styles.savedNote}>
+                    Sign in with your new email next time.
+                  </span>
+                )}
+              </label>
+
+              <div className={styles.field}>
+                <label className={styles.label} htmlFor={`${titleId}-username`}>
+                  Username
+                </label>
+                <input
+                  id={`${titleId}-username`}
+                  className={`${styles.input} ${usernameError ? styles.inputInvalid : ''}`}
+                  type="text"
+                  name="username"
+                  value={username}
+                  onChange={(event) => {
+                    setUsername(event.target.value)
+                    setUsernameError(null)
+                    setFormError(null)
+                    setSaved(null)
+                  }}
+                  autoComplete="username"
+                  required
+                  minLength={3}
+                  maxLength={50}
+                  disabled={busy}
+                  aria-invalid={usernameError ? true : undefined}
+                  aria-describedby={
+                    usernameError ? `${titleId}-username-error` : undefined
+                  }
+                />
+                {usernameError && (
+                  <span
+                    className={styles.fieldError}
+                    id={`${titleId}-username-error`}
+                    role="alert"
+                  >
+                    {usernameError}
+                  </span>
+                )}
+              </div>
+
+              <p className={styles.hint}>
+                We email you when you join a game, and when a game you joined is
+                cancelled or its time or location changes. These emails are
+                always sent.
+              </p>
+            </section>
+
+            {formError && (
+              <p className={styles.error} role="alert">
+                {formError}
+              </p>
+            )}
+
+            <footer className={styles.footer}>
+              {/* Visually the button shows "Saved"; this announces the same thing
+                  to screen readers, which miss a label swap on a passed button. */}
+              <span className="visually-hidden" role="status">
+                {saved === 'email'
+                  ? 'Saved. Sign in with your new email next time.'
+                  : saved
+                    ? 'Saved.'
+                    : ''}
+              </span>
+              <Button
+                type="submit"
+                className={`${styles.saveButton} ${saved ? styles.savedButton : ''}`}
+                disabled={busy || !dirty}
+              >
+                {busy ? 'Saving…' : saved ? '✓ Saved' : 'Save changes'}
+              </Button>
+            </footer>
+          </form>
+        ) : (
+          <div
+            role="tabpanel"
+            id={`${titleId}-panel-password`}
+            aria-labelledby={`${titleId}-tab-password`}
+          >
+            <PasswordChangeForm />
+          </div>
+        )}
       </div>
     </div>
   )

@@ -93,12 +93,9 @@ export function PasswordChangeForm() {
     <form
       className={styles.form}
       onSubmit={handleSubmit}
-      aria-labelledby={`${id}-title`}
+      aria-label="Change password"
     >
       <section className={styles.section}>
-        <h3 className={styles.sectionTitle} id={`${id}-title`}>
-          Change password
-        </h3>
 
         {fields.map((field) => (
           <div className={styles.field} key={field.key}>
