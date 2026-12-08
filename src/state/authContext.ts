@@ -3,6 +3,7 @@ import type { UserProfile } from '../lib/endpoints'
 
 /** The parts of the profile the backend accepts in PATCH /api/users/me. */
 export interface ProfileChanges {
+  username?: string
   email?: string
   notify_non_critical?: boolean
 }

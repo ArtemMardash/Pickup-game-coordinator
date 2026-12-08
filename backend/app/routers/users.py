@@ -44,7 +44,11 @@ def update_current_user(
                 status_code=status.HTTP_409_CONFLICT,
                 detail="Email is already in use",
             ) from exc
-
+        if constraint_name == "uq_users_username_lower":
+            raise HTTPException(
+                status_code=status.HTTP_409_CONFLICT,
+                detail="Username is already in use",
+            ) from exc
         raise
 
     db.refresh(current_user)

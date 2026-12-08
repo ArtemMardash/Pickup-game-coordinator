@@ -488,7 +488,7 @@ def test_duplicate_email_update_is_atomic(authenticated_account):
         {"notify_non_critical": None},
         {"notify_non_critical": "false"},
         {"id": str(uuid4())},
-        {"username": "someone_else"},
+        {"created_at": "2026-01-01T00:00:00Z"},
         {"password_hash": "replacement"},
     ],
 )
@@ -520,3 +520,76 @@ def test_profile_update_requires_authentication(registration_context):
     )
 
     assert response.status_code == 401
+
+def test_username_update_preserves_identity(authenticated_account):
+    client, session, original, headers = authenticated_account
+    new_username = f"renamed_{uuid4().hex}"
+
+    response = client.patch(
+        "/api/users/me",
+        json={"username": f"  {new_username}  "},
+        headers=headers,
+    )
+
+    expected = {**original, "username": new_username}
+
+    assert response.status_code == 200
+    assert response.json() == expected
+
+    profile = client.get("/api/users/me", headers=headers)
+    assert profile.status_code == 200
+    assert profile.json() == expected
+
+    session.expire_all()
+    stored = session.get(User, UUID(original["id"]))
+    assert stored.username == new_username
+
+
+def test_duplicate_username_update_is_atomic(authenticated_account):
+    client, _, original, headers = authenticated_account
+
+    other_payload = {
+        "username": f"other_{uuid4().hex}",
+        "email": f"other_{uuid4().hex}@example.com",
+        "password": "OtherPassword123!",
+    }
+    assert client.post(
+        "/api/auth/register",
+        json=other_payload,
+    ).status_code == 201
+
+    response = client.patch(
+        "/api/users/me",
+        json={
+            "username": other_payload["username"].upper(),
+            "email": f"changed_{uuid4().hex}@example.com",
+        },
+        headers=headers,
+    )
+
+    assert response.status_code == 409
+    assert response.json() == {"detail": "Username is already in use"}
+
+    profile = client.get("/api/users/me", headers=headers)
+    assert profile.status_code == 200
+    assert profile.json() == original
+
+
+@pytest.mark.parametrize("username", ["ab", "   ", "a" * 51, None])
+def test_invalid_username_update_leaves_account_unchanged(
+    authenticated_account,
+    username,
+):
+    client, _, original, headers = authenticated_account
+
+    response = client.patch(
+        "/api/users/me",
+        json={"username": username},
+        headers=headers,
+    )
+
+    assert response.status_code == 422
+    assert client.get(
+        "/api/users/me",
+        headers=headers,
+    ).json() == original    

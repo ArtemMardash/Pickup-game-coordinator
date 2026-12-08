@@ -7,15 +7,16 @@ import { Button } from './ui/Button'
 import styles from './SettingsModal.module.css'
 
 /**
- * Username and password are rendered read-only rather than as forms that would
- * fail on submit: `UserUpdate` forbids extra fields and there is no password
- * endpoint yet.
+ * Updates username and email. Password changes are implemented separately.
  */
+
 export function SettingsModal({ onClose }: { onClose: () => void }) {
   const { user, updateProfile } = useAuth()
   const titleId = useId()
   const dialogRef = useRef<HTMLDivElement>(null)
 
+  const [username, setUsername] = useState(user?.username ?? '')
+  const [usernameError, setUsernameError] = useState<string | null>(null)
   const [email, setEmail] = useState(user?.email ?? '')
   // Field errors sit under the field that caused them; `formError` covers
   // everything else (network, server), which no single field can own.
@@ -33,7 +34,8 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
   if (!user) return null
 
   const emailChanged = email.trim() !== user.email
-  const dirty = emailChanged
+  const usernameChanged = username.trim() !== user.username
+  const dirty = emailChanged || usernameChanged
 
   /** On the dialog, not on document, so Escape cannot also reach another modal. */
   function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
@@ -42,24 +44,49 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!dirty) return
+    if (!dirty || busy) return
+
     setEmailError(null)
+    setUsernameError(null)
     setFormError(null)
     setSaved(null)
+
+    const cleanUsername = username.trim()
+
+    if (cleanUsername.length < 3 || cleanUsername.length > 50) {
+      setUsernameError('Username must contain 3–50 characters.')
+      return
+    }
+
     setBusy(true)
+
     try {
-      // Email is the only editable field; `dirty` guarantees it changed, so the
-      // body is never empty (the server rejects an empty update).
-      await updateProfile({ email: email.trim() })
-      setSaved('email')
+      await updateProfile({
+        ...(emailChanged ? { email: email.trim() } : {}),
+        ...(usernameChanged ? { username: cleanUsername } : {}),
+      })
+
+      setUsername(cleanUsername)
+      setSaved(emailChanged ? 'email' : 'plain')
     } catch (cause) {
-      const message = cause instanceof Error ? cause.message : 'Could not save changes'
-      // 409 (taken) and 422 (malformed) are about the address itself, so the
-      // message belongs next to it. Anything else is not the field's fault.
-      const isEmailProblem =
-        cause instanceof ApiError && (cause.status === 409 || cause.status === 422)
-      if (isEmailProblem && emailChanged) setEmailError(message)
-      else setFormError(message)
+      const message =
+        cause instanceof Error ? cause.message : 'Could not save changes'
+
+      if (
+        cause instanceof ApiError &&
+        cause.status === 409 &&
+        message === 'Username is already in use'
+      ) {
+        setUsernameError(message)
+      } else if (
+        cause instanceof ApiError &&
+        cause.status === 409 &&
+        message === 'Email is already in use'
+      ) {
+        setEmailError(message)
+      } else {
+        setFormError(message)
+      }
     } finally {
       setBusy(false)
     }
@@ -139,17 +166,40 @@ export function SettingsModal({ onClose }: { onClose: () => void }) {
             </label>
 
             <div className={styles.field}>
-              <span className={styles.label}>Username</span>
+              <label className={styles.label} htmlFor={`${titleId}-username`}>
+                Username
+              </label>
               <input
-                className={`${styles.input} ${styles.readOnly}`}
+                id={`${titleId}-username`}
+                className={`${styles.input} ${usernameError ? styles.inputInvalid : ''}`}
                 type="text"
-                value={user.username}
-                readOnly
-                aria-describedby={`${titleId}-username-note`}
+                name="username"
+                value={username}
+                onChange={(event) => {
+                  setUsername(event.target.value)
+                  setUsernameError(null)
+                  setFormError(null)
+                  setSaved(null)
+                }}
+                autoComplete="username"
+                required
+                minLength={3}
+                maxLength={50}
+                disabled={busy}
+                aria-invalid={usernameError ? true : undefined}
+                aria-describedby={
+                  usernameError ? `${titleId}-username-error` : undefined
+                }
               />
-              <span className={styles.hint} id={`${titleId}-username-note`}>
-                Read-only for now — the API does not accept username changes yet.
-              </span>
+              {usernameError && (
+                <span
+                  className={styles.fieldError}
+                  id={`${titleId}-username-error`}
+                  role="alert"
+                >
+                  {usernameError}
+                </span>
+              )}
             </div>
 
             <div className={styles.field}>

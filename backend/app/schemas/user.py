@@ -42,8 +42,16 @@ class UserRead(BaseModel):
 class UserUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
+    username: str | None = Field(default=None, min_length=3, max_length=50)
     email: EmailStr | None = Field(default=None, max_length=254)
     notify_non_critical: StrictBool | None = None
+
+    @field_validator("username", mode="before")
+    @classmethod
+    def trim_username(cls, value: object) -> object:
+        if isinstance(value, str):
+            return value.strip()
+        return value
 
     @model_validator(mode="after")
     def validate_update(self) -> Self:

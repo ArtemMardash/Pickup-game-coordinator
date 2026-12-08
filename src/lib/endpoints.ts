@@ -159,6 +159,7 @@ export interface UserProfile {
 
 /** PATCH /api/users/me. Send at least one field. 409 if the email is taken. */
 export interface UpdateProfileRequest {
+  username?: string
   email?: string
   notify_non_critical?: boolean
 }
